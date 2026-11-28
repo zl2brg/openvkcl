@@ -23,6 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Contest definitions can name a `number_list` file of valid codes, which lets
   the number field take letters as well as digits.
 
+### Fixed
+
+- macOS and Windows release builds. The second-copy lock compiles on macOS, and the shared-log listener does not use a Unix-only socket option on Windows.
+
 ### Removed
 
 - The voice keyer: the F1–F12 messages, recording and transmitting through the radio.

@@ -761,6 +761,8 @@ pub fn discover(listen_for: Duration) -> Result<Vec<Found>, String> {
     use socket2::{Domain, Socket, Type};
     let socket = Socket::new(Domain::IPV4, Type::DGRAM, None).map_err(|e| e.to_string())?;
     socket.set_reuse_address(true).map_err(|e| e.to_string())?;
+    // Windows shares the port with SO_REUSEADDR. SO_REUSEPORT is a Unix option.
+    #[cfg(unix)]
     socket.set_reuse_port(true).map_err(|e| e.to_string())?;
     socket
         .bind(&SocketAddr::from((Ipv4Addr::UNSPECIFIED, BEACON_PORT)).into())

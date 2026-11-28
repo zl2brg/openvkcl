@@ -2,7 +2,7 @@
 # https://www.wia.org.au/members/contests/vhfuhf/
 id = "wia-vhfuhf"
 name = "WIA VHF-UHF Field Day"
-cabrillo_name = "WIA_VHFUHF"
+cabrillo_name = "VHF/UHF FIELD DAY"
 rules_url = "https://www.wia.org.au/members/contests/vhfuhf/"
 duration_minutes = 1440
 default_start_utc = "01:00"

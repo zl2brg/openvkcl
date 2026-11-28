@@ -1,6 +1,6 @@
 {
   "name": "openvkcl",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Contest logger for Australian and New Zealand contests",
   "license": "MIT",
   "type": "module",

@@ -3,7 +3,7 @@
 All notable changes to OpenVKCL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [0.7.0] - 2026-11-29
 
 ### Added
 
@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The WIA VHF-UHF Field Day Cabrillo contest name is `VHF/UHF FIELD DAY`, which is what vklogchecker expects.
 - In a contest, Space and Tab stop on RST sent before RST received.
 - Phone, CW and RTTY reports can be 59 or 599.
 - A generic contest: name, length, bands and one exchange (none, serial, locator
@@ -40,6 +41,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   next time the log opens, so checking a call no longer looks up every
   contact's country again. Contest logs are scored once per keystroke instead
   of twice.
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- [@hilaryb](https://github.com/hilaryb) — WIA VK Shires contest, the replaceable shire list, and the rover category
+- [@ezypezy22](https://github.com/ezypezy22) — signal reports of 59 or 599, and faster editing in long logs
+- [@zl2brg](https://github.com/zl2brg) — several radios sharing one log, the generic contest, removing the voice keyer, and the VHF-UHF Field Day Cabrillo name
 
 ## [0.6.0] - 2026-11-23
 

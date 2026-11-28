@@ -37,12 +37,15 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
   station can be worked again on that band and mode. Click a column header to
   sort the log; use **Search log** (Ctrl+F / ⌘F) to find a callsign.
 - Distance scoring from 6, 8 or 10-character Maidenhead locators.
-- A generic contest for events that are not in the list, such as QRP Hours, a
-  sprint whose exchange is the air temperature, or the VK shires contest. You
-  name it, set the length and bands, and choose the exchange: nothing, a
-  serial, a grid locator, or a text field. RST is optional. Nothing is a dupe
-  and nothing is scored; the side panel counts contacts, and Cabrillo lists
-  that count as the claimed score.
+- A generic contest for events that are not in the list, such as QRP Hours or a
+  sprint whose exchange is the air temperature. You name it, set the length and
+  bands, and choose the exchange: nothing, a serial, a grid locator, or a text
+  field. RST is optional. Nothing is a dupe and nothing is scored; the side
+  panel counts contacts, and Cabrillo lists that count as the claimed score.
+- Several radios on one log. The PC that opens the file hosts it. Other copies
+  join on the LAN, including a second copy on the same PC with the same
+  callsign. Each copy keeps its own radio and one band. See
+  [Several radios, one log](#several-radios-one-log).
 - General logging for everyday operating and DX chasing: no contest rules, ADIF
   modes (SSB, CW, FT8, FT4, …) on every band from 2190m up, name, QTH, comment
   and QSL card / LoTW / eQSL status for each contact. As you type a call it
@@ -122,6 +125,51 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
    (field station) in the setup.
 7. **About** shows the version, licence and author details.
 
+### Several radios, one log
+
+One copy opens the `.ovkcl` and is the only one that writes it. The others join
+that log. Each copy has its own radio and one band. A green **Host** badge or a
+blue **Client** badge, with the band, shows which window is which. Two copies
+may use the same callsign; the band tells them apart.
+
+**Host.** Use **New log** or **Open an existing log** as usual. The share bar
+shows **Host**, the band, and the address other copies use. The port is 7374
+unless that port is already taken. The host's band is taken. Closing the host
+window stops sharing.
+
+**Another PC.** Start OpenVKCL and choose **Join a shared log**. Do not open
+the file. **Find** lists logs heard on the LAN. Click one, or type the host
+address (`192.168.1.20`, or `192.168.1.20:7374` when the port is not 7374) and
+**Check address**. Pick a band that is not marked "in use", then **Join**. The
+window shows **Client** and that band. Log as usual. The host assigns the
+serial numbers and applies the dupe rules.
+
+**A second radio on the same PC.** Leave the first copy running and start
+OpenVKCL again from the menu, or run the program a second time. A click on the
+window that is already open only brings it forward. The new copy keeps its own
+radio settings, starts with the same callsign, and does not offer to continue
+the first copy's log. Open or continue the log in the first copy, then **Join a
+shared log** from the second and pick the other band.
+
+While a log is shared:
+
+- A band already in use cannot be selected, including when the host changes
+  band. A station that drops its link keeps its band until it leaves.
+- If the host cannot be reached, the client holds new, edited and deleted
+  contacts and sends them in order when that same host is back. A held contact
+  the host marks as a duplicate is still logged. **Leave** drops the connection
+  and frees the band. Held contacts for a different host are kept until you
+  discard them.
+- A client can edit and delete contacts on its own band. **Setup**, **New log**,
+  **Open log** and **Import ADIF…** stay on the host. **Cabrillo…**, **Export
+  ADIF…** and **Score sheet** can be saved from a client; the host prepares the
+  file.
+- **Scoreboard only** joins without a band. It shows the log and cannot log or
+  edit.
+
+Do not put the `.ovkcl` on a shared folder and open it from two PCs. The host
+is the only writer.
+
 In contests that exchange an NZART branch number, the branch box fills in from
 your last contact with that station, so you only type it once.
 
@@ -192,9 +240,8 @@ submenu exists (KDE with `extra-xdg-menus`), otherwise under Internet.
 
 How the five distance-scored contests turn a locator pair into points is
 described in [Radial distance scoring](docs/radial-distance-scoring.md).
-Several PCs can share one log on the LAN. See
-[Multi-station shared logging](docs/multi-station-logging.md).
-The other contests award fixed points.
+The other contests award fixed points. The design notes for shared logging are
+in [Multi-station shared logging](docs/multi-station-logging.md).
 
 Contest rules live in TOML files in [`src-tauri/contests`](src-tauri/contests)
 and are built into the app. To change a rule without rebuilding, or to add a

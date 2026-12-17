@@ -129,10 +129,18 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
    but stops on the **Log** button after the last field; **Shift+Tab** goes
    back. Both wrap round to the call.
    Without a radio connected, **Alt+Up/Down** changes band and **Alt+Left/Right** changes mode.
-4. Double-click a contact in the log to edit it, or right-click for Edit /
-   Delete (delete asks for a second click to confirm). Drag the edit dialog by
-   its title bar. The same future-time warning appears when editing. The
-   sun/moon icon at the top right switches between dark and light appearance.
+4. Click a field in the log to change just that value. Enter or clicking away
+   saves it; Esc puts the old value back. In a contest, Sent and Rcvd are
+   separate pieces: the report, the number, the exchange and the locator. An
+   empty piece shows as a dot, so it can still be clicked. Band and mode offer
+   the contest's choices. The time editor uses the full date and time,
+   `YYYY-MM-DD HH:MM`. The row number, country, again timer, distance, points
+   and status stay as they are, because they are worked out from the contact.
+   Double-click a contact, or right-click and choose Edit, for the whole
+   contact, including the QSL fields the list does not show. Right-click Delete
+   asks for a second click to confirm. Drag the edit dialog by its title bar.
+   The same future-time warning appears when editing. The sun/moon icon at the
+   top right switches between dark and light appearance.
 5. **Cabrillo…** previews the log and saves it for upload to
    [vklogchecker.com](https://www.vklogchecker.com).
 6. **Score sheet** writes per-band log sheets (CSV) with the period, points,

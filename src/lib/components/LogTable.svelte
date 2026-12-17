@@ -1,11 +1,15 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import {
     dateText,
+    dateTimeText,
     hhmm,
+    parseDateTimeText,
     rangeTest,
     zoneLabel,
     type ContestDef,
     type DateRange,
+    type Qso,
     type QsoRow,
   } from "$lib/api";
   import Countdown from "./Countdown.svelte";
@@ -18,6 +22,9 @@
     range = $bindable({ from: "", to: "" }),
     onedit,
     ondelete,
+    onsave,
+    onallow,
+    onerror,
     ondone,
   }: {
     rows: QsoRow[];
@@ -30,10 +37,55 @@
     range?: DateRange;
     onedit: (row: QsoRow) => void;
     ondelete: (row: QsoRow) => void;
+    /** One field of a contact changed in the list. */
+    onsave: (qso: Qso) => void;
+    /** False when this station may not change the contact. Already explains why. */
+    onallow?: (row: QsoRow) => boolean;
+    onerror?: (message: string) => void;
     /** Escape in an empty search box, to hand focus back. */
     ondone?: () => void;
   } = $props();
 
+  type Field =
+    | "time"
+    | "band"
+    | "mode"
+    | "call"
+    | "sent_rst"
+    | "sent_nr"
+    | "sent_exch"
+    | "sent_locator"
+    | "rcvd_rst"
+    | "rcvd_nr"
+    | "rcvd_exch"
+    | "rcvd_locator"
+    | "name"
+    | "comment";
+
+  const FIELD_LABEL: Record<Field, string> = {
+    time: "time",
+    band: "band",
+    mode: "mode",
+    call: "callsign",
+    sent_rst: "RST sent",
+    sent_nr: "number sent",
+    sent_exch: "exchange sent",
+    sent_locator: "locator sent",
+    rcvd_rst: "RST received",
+    rcvd_nr: "number received",
+    rcvd_exch: "exchange received",
+    rcvd_locator: "locator received",
+    name: "name",
+    comment: "comment",
+  };
+
+  let editing = $state<{ id: number; field: Field } | null>(null);
+  let draft = $state("");
+  let editInput = $state<HTMLInputElement | HTMLSelectElement | undefined>(undefined);
+  /** Escape drops the edit; the blur that follows must not save it. */
+  let skipCommit = false;
+
+  let hasRst = $derived(!contest.generic || contest.exchange.includes("rst"));
   let hasNr = $derived(contest.exchange.includes("serial"));
   let hasExch = $derived(contest.exchange.includes("number") || contest.exchange.includes("text"));
   let hasLoc = $derived(contest.exchange.includes("locator"));
@@ -126,7 +178,123 @@
     if (menu && !menuEl?.contains(e.target as Node)) closeMenu();
   }
 
+  function shownValue(r: QsoRow, field: Field): string {
+    if (field === "time") return general ? `${dateText(r.time)} ${hhmm(r.time)}` : hhmm(r.time);
+    return r[field] ?? "";
+  }
+
+  function editValue(r: QsoRow, field: Field): string {
+    return field === "time" ? dateTimeText(r.time) : (r[field] ?? "");
+  }
+
+  function choices(list: string[], current: string): string[] {
+    return list.includes(current) ? list : [...list, current];
+  }
+
+  function qsoFrom(r: QsoRow, patch: Partial<Qso>): Qso {
+    return {
+      id: r.id,
+      time: r.time,
+      call: r.call,
+      band: r.band,
+      mode: r.mode,
+      freq_khz: r.freq_khz,
+      sent_rst: r.sent_rst,
+      sent_nr: r.sent_nr,
+      sent_locator: r.sent_locator,
+      rcvd_rst: r.rcvd_rst,
+      rcvd_nr: r.rcvd_nr,
+      rcvd_locator: r.rcvd_locator,
+      operator: r.operator,
+      sent_exch: r.sent_exch,
+      rcvd_exch: r.rcvd_exch,
+      name: r.name,
+      qth: r.qth,
+      comment: r.comment,
+      qsl_sent: r.qsl_sent,
+      qsl_rcvd: r.qsl_rcvd,
+      lotw_sent: r.lotw_sent,
+      lotw_rcvd: r.lotw_rcvd,
+      eqsl_sent: r.eqsl_sent,
+      eqsl_rcvd: r.eqsl_rcvd,
+      ...patch,
+    };
+  }
+
+  async function begin(e: Event, r: QsoRow, field: Field) {
+    e.stopPropagation();
+    if (editing?.id === r.id && editing.field === field) return;
+    if (onallow && !onallow(r)) return;
+    editing = { id: r.id, field };
+    draft = editValue(r, field);
+    await tick();
+    const el = editInput;
+    el?.focus();
+    if (el instanceof HTMLInputElement) el.select();
+    else if (el instanceof HTMLSelectElement) {
+      try {
+        el.showPicker();
+      } catch {
+        // The menu still opens on the next click.
+      }
+    }
+  }
+
+  function commit(r: QsoRow) {
+    if (skipCommit) {
+      skipCommit = false;
+      return;
+    }
+    if (!editing || editing.id !== r.id) return;
+    const field = editing.field;
+    const raw = draft;
+    editing = null;
+    const upper = field === "call" || field.endsWith("locator");
+    const value = upper ? raw.trim().toUpperCase() : raw.trim();
+    if (field === "time") {
+      if (value === dateTimeText(r.time)) return;
+      const iso = parseDateTimeText(value);
+      if (!iso) {
+        onerror?.(`Time must be YYYY-MM-DD HH:MM (${zoneLabel()}).`);
+        return;
+      }
+      if (iso !== r.time) onsave(qsoFrom(r, { time: iso }));
+      return;
+    }
+    if (!value && field === "call") {
+      onerror?.("A contact needs a callsign.");
+      return;
+    }
+    if (value === (r[field] ?? "")) return;
+    onsave(qsoFrom(r, { [field]: value }));
+  }
+
+  /** The first click of a double-click has already opened the field, so the second click lands here. */
+  function openWhole(e: MouseEvent, r: QsoRow) {
+    e.stopPropagation();
+    skipCommit = true;
+    editing = null;
+    onedit(r);
+  }
+
+  function onEditKey(e: KeyboardEvent, r: QsoRow) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      skipCommit = true;
+      editing = null;
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      commit(r);
+    }
+  }
+
   function onWindowKeydown(e: KeyboardEvent) {
+    if (editing && e.key === "Escape") {
+      e.preventDefault();
+      editing = null;
+      return;
+    }
     if (menu && e.key === "Escape") {
       e.preventDefault();
       closeMenu();
@@ -319,6 +487,48 @@
       <span class="count">{matching.length.toLocaleString()} of {rows.length.toLocaleString()}</span>
     {/if}
   </div>
+  {#snippet bit(r: QsoRow, field: Field)}
+    {#if editing?.id === r.id && editing.field === field}
+      {#if field === "band" || field === "mode"}
+        <select
+          class="cell"
+          bind:this={editInput}
+          bind:value={draft}
+          onchange={() => commit(r)}
+          onblur={() => commit(r)}
+          onkeydown={(e) => onEditKey(e, r)}
+          ondblclick={(e) => openWhole(e, r)}
+        >
+          {#each choices(field === "band" ? contest.bands : contest.modes, r[field]) as opt (opt)}
+            <option value={opt}>{opt}</option>
+          {/each}
+        </select>
+      {:else}
+        <input
+          class="cell"
+          class:time={field === "time"}
+          class:wide={field === "name" || field === "comment"}
+          bind:this={editInput}
+          bind:value={draft}
+          onblur={() => commit(r)}
+          onkeydown={(e) => onEditKey(e, r)}
+          ondblclick={(e) => openWhole(e, r)}
+          spellcheck="false"
+          autocomplete="off"
+          aria-label={FIELD_LABEL[field]}
+        />
+      {/if}
+    {:else}
+      <button
+        type="button"
+        class="token"
+        class:empty={!shownValue(r, field)}
+        title="Change {FIELD_LABEL[field]}"
+        onclick={(e) => begin(e, r, field)}
+      >{shownValue(r, field) || "·"}</button>
+    {/if}
+  {/snippet}
+
   <div class="wrap" onscroll={closeMenu}>
     <table class:fit={general}>
       {#if general}
@@ -347,26 +557,26 @@
             class:menu-row={menu?.row.id === r.id}
             ondblclick={() => onedit(r)}
             oncontextmenu={(e) => openMenu(e, r)}
-            title="Double-click to edit · right-click for more"
+            title="Click a field to change it · double-click for the whole contact · right-click for more"
           >
             <td class="num muted">{n}</td>
             {#if general}
-              <td class="mono">{dateText(r.time)} {hhmm(r.time)}</td>
-              <td>{r.band}</td>
-              <td title={r.mode}>{r.mode}</td>
-              <td class="mono call" title={r.call}>{r.call}</td>
+              <td class="mono">{@render bit(r, "time")}</td>
+              <td>{@render bit(r, "band")}</td>
+              <td>{@render bit(r, "mode")}</td>
+              <td class="mono call">{@render bit(r, "call")}</td>
               <td title={countryTitle(r)}>
                 {#if r.new_dxcc}<span class="new" title="First contact with {r.country}">NEW</span>{/if}{r.country ?? ""}
               </td>
-              <td class="mono">{r.sent_rst}</td>
-              <td class="mono">{r.rcvd_rst}</td>
-              <td title={r.name}>{r.name}</td>
-              {#if showComment}<td class="muted" title={r.comment}>{r.comment}</td>{/if}
+              <td class="mono">{@render bit(r, "sent_rst")}</td>
+              <td class="mono">{@render bit(r, "rcvd_rst")}</td>
+              <td>{@render bit(r, "name")}</td>
+              {#if showComment}<td class="muted">{@render bit(r, "comment")}</td>{/if}
             {:else}
-              <td class="mono">{hhmm(r.time)}</td>
-              <td>{r.band}</td>
-              <td>{r.mode}</td>
-              <td class="mono call">{r.call}</td>
+              <td class="mono">{@render bit(r, "time")}</td>
+              <td>{@render bit(r, "band")}</td>
+              <td>{@render bit(r, "mode")}</td>
+              <td class="mono call">{@render bit(r, "call")}</td>
               {#if hasRework}
                 <td>
                   {#if r.rework_at}
@@ -375,14 +585,20 @@
                 </td>
               {/if}
               <td class="mono">
-                {r.sent_rst}{hasNr ? ` ${r.sent_nr}` : ""}{hasExch ? ` ${r.sent_exch}` : ""}{hasLoc
-                  ? ` ${r.sent_locator}`
-                  : ""}
+                <span class="exch">
+                  {#if hasRst}{@render bit(r, "sent_rst")}{/if}
+                  {#if hasNr}{@render bit(r, "sent_nr")}{/if}
+                  {#if hasExch}{@render bit(r, "sent_exch")}{/if}
+                  {#if hasLoc}{@render bit(r, "sent_locator")}{/if}
+                </span>
               </td>
               <td class="mono">
-                {r.rcvd_rst}{hasNr ? ` ${r.rcvd_nr}` : ""}{hasExch ? ` ${r.rcvd_exch}` : ""}{hasLoc
-                  ? ` ${r.rcvd_locator}`
-                  : ""}
+                <span class="exch">
+                  {#if hasRst}{@render bit(r, "rcvd_rst")}{/if}
+                  {#if hasNr}{@render bit(r, "rcvd_nr")}{/if}
+                  {#if hasExch}{@render bit(r, "rcvd_exch")}{/if}
+                  {#if hasLoc}{@render bit(r, "rcvd_locator")}{/if}
+                </span>
               </td>
               {#if hasLoc}<td class="num">{r.distance_km != null ? r.distance_km.toFixed(0) : ""}</td>{/if}
               <td class="num">{points(r.points)}</td>
@@ -549,6 +765,48 @@
   }
   .call {
     font-weight: 600;
+  }
+  /* A flex box on the td itself drops the cell out of the table, so the received
+     exchange never paints and the distance sits on the next line. */
+  .exch {
+    display: inline-flex;
+    gap: 0.7em;
+    align-items: baseline;
+    vertical-align: middle;
+  }
+  .token {
+    all: unset;
+    appearance: none;
+    cursor: text;
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+  .token:hover,
+  .token:focus-visible {
+    outline: 1px solid var(--accent);
+  }
+  .token.empty {
+    color: var(--muted);
+    min-width: 1ch;
+    text-align: center;
+  }
+  td .cell {
+    font: inherit;
+    color: inherit;
+    background: var(--bg);
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    padding: 0 4px;
+    min-width: 4ch;
+    max-width: 18ch;
+  }
+  td input.cell.time {
+    width: 18ch;
+    max-width: none;
+  }
+  td input.cell.wide {
+    width: 100%;
+    max-width: none;
   }
   .sort {
     all: unset;

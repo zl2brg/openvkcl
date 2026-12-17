@@ -661,6 +661,9 @@
             ondelete={(r) => {
               if (!otherBand(r)) deleteQso(r.id);
             }}
+            onallow={(r) => !otherBand(r)}
+            onsave={saveQso}
+            onerror={(message) => say(message, true)}
             ondone={refocus}
           />
         </div>

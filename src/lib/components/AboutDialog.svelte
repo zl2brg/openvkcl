@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
+  import { api } from "$lib/api";
   import Modal from "./Modal.svelte";
 
   let { version, onclose }: { version: string; onclose: () => void } = $props();
@@ -7,6 +9,15 @@
   const email = "simon.eatough@gmail.com";
   const github = "https://github.com/zl2brg/openvkcl";
   const gpl = "https://www.gnu.org/licenses/gpl-3.0.html";
+
+  let hamlib = $state("…");
+
+  onMount(() => {
+    api
+      .hamlibVersion()
+      .then((v) => (hamlib = v ?? "Not installed"))
+      .catch(() => (hamlib = "Not installed"));
+  });
 </script>
 
 <Modal title="About OpenVKCL" {onclose}>
@@ -23,12 +34,17 @@
       <dd><a href={github} onclick={(e) => (e.preventDefault(), openUrl(github))}>{github}</a></dd>
       <dt>Licence</dt>
       <dd><a href={gpl} onclick={(e) => (e.preventDefault(), openUrl(gpl))}>GNU GPL version 3 or later</a></dd>
+      <dt>Hamlib</dt>
+      <dd>{hamlib}</dd>
     </dl>
     <p class="muted small">
       Copyright © 2026 Simon, ZL2BRG. OpenVKCL is free software: you can redistribute and modify it under the terms
       of the GNU General Public License. It comes with ABSOLUTELY NO WARRANTY.
     </p>
-    <p class="muted small">Radio control uses <a href="https://hamlib.github.io" onclick={(e) => (e.preventDefault(), openUrl("https://hamlib.github.io"))}>Hamlib</a>.</p>
+    <p class="muted small">
+      Linux and macOS use the <a href="https://hamlib.github.io" onclick={(e) => (e.preventDefault(), openUrl("https://hamlib.github.io"))}>Hamlib</a> installed on this computer for radio control.
+      Microwave transverter frequencies need Hamlib 4.6.1 or later. The Windows installer includes Hamlib 4.7.2.
+    </p>
   </div>
 
   {#snippet footer()}

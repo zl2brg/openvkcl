@@ -64,6 +64,10 @@ impl Client {
         if cfg.baud > 0 {
             cmd.args(["-s", &cfg.baud.to_string()]);
         }
+        // Linux and Windows raise DTR and RTS when the port opens. An IC-705
+        // with USB SEND or USB keying on either line then transmits until the
+        // port closes. Options the operator typed still win.
+        cmd.args(handshake_off(&cfg.rigctld_args));
         cmd.args(cfg.rigctld_args.split_whitespace())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -128,6 +132,15 @@ fn is_message(line: &str) -> bool {
     !l.is_empty() && !l.contains("_init") && !l.starts_with("initrigs")
 }
 
+/// Hold DTR and RTS low, unless `extra` already sets that line.
+fn handshake_off(extra: &str) -> Vec<String> {
+    ["rts_state", "dtr_state"]
+        .into_iter()
+        .filter(|key| !extra.split(|c: char| c.is_whitespace() || c == ',').any(|w| w.contains(&format!("{key}="))))
+        .flat_map(|key| ["-C".to_string(), format!("{key}=OFF")])
+        .collect()
+}
+
 fn command(exe: &Path) -> Command {
     let mut cmd = Command::new(exe);
     #[cfg(windows)]
@@ -156,12 +169,14 @@ fn find_rigctld(resource_dir: Option<&Path>) -> Option<PathBuf> {
 
 fn not_found() -> String {
     if cfg!(target_os = "macos") {
-        "Hamlib's rigctld isn't installed. Install it with Homebrew: brew install hamlib".into()
+        "Hamlib's rigctld isn't installed. macOS radio control needs Hamlib 4.6.1 or later for \
+         microwave transverter frequencies. Install it with Homebrew: brew install hamlib"
+            .into()
     } else if cfg!(windows) {
         "rigctld.exe is missing; reinstall OpenVKCL".into()
     } else {
-        "Hamlib's rigctld isn't installed. Install it with: sudo apt install libhamlib-utils \
-         (Fedora: sudo dnf install hamlib)"
+        "Hamlib's rigctld isn't installed. Linux radio control needs Hamlib 4.6.1 or later for \
+         microwave transverter frequencies. Ubuntu 24.04's package is 4.5.5."
             .into()
     }
 }
@@ -187,6 +202,26 @@ pub async fn models(resource_dir: Option<&Path>) -> Result<Vec<RigModel>, String
         return Err("rigctld didn't list any radio models".into());
     }
     Ok(models)
+}
+
+/// The installed Hamlib, from `rigctld -V`. None when `rigctld` is not installed.
+pub async fn version(resource_dir: Option<&Path>) -> Option<String> {
+    let exe = find_rigctld(resource_dir)?;
+    let out = command(&exe).arg("-V").stdin(Stdio::null()).output().await.ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let text = if text.trim().is_empty() {
+        String::from_utf8_lossy(&out.stderr).into_owned()
+    } else {
+        text.into_owned()
+    };
+    parse_version(&text)
+}
+
+/// `rigctld -V` prints `rigctl Hamlib 4.5~git Mon Feb 28 22:35:16 2022 +0000 SHA=c5a527`.
+fn parse_version(text: &str) -> Option<String> {
+    let line = text.lines().find(|l| l.contains("Hamlib"))?;
+    let rest = line.split_once("Hamlib ")?.1.trim();
+    (!rest.is_empty()).then(|| rest.to_string())
 }
 
 /// Parse the `rigctld -l` table, using the header to find the columns.
@@ -301,5 +336,25 @@ mod tests {
     fn skips_backend_noise() {
         assert!(!is_message("initrigs4_icom: _init called"));
         assert!(is_message("rig_open: error = IO error"));
+    }
+
+    #[test]
+    fn holds_handshake_lines_low() {
+        let off = "-C rts_state=OFF -C dtr_state=OFF";
+        assert_eq!(handshake_off("").join(" "), off);
+        assert_eq!(handshake_off("--set-conf=civaddr=0xA2").join(" "), off);
+        assert_eq!(handshake_off("--set-conf=rts_state=ON").join(" "), "-C dtr_state=OFF");
+        assert!(handshake_off("-C dtr_state=ON,rts_state=ON").is_empty());
+    }
+
+    #[test]
+    fn reads_hamlib_version_line() {
+        let text = "rigctl Hamlib 4.5~git Mon Feb 28 22:35:16 2022 +0000 SHA=c5a527\n";
+        assert_eq!(
+            parse_version(text).as_deref(),
+            Some("4.5~git Mon Feb 28 22:35:16 2022 +0000 SHA=c5a527")
+        );
+        assert_eq!(parse_version("Hamlib 4.7.2\n").as_deref(), Some("4.7.2"));
+        assert_eq!(parse_version("no version here"), None);
     }
 }

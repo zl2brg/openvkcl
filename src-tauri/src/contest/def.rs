@@ -177,6 +177,11 @@ pub struct Rework {
     /// Either station moving to a new 4-character grid square allows an immediate rework.
     #[serde(default)]
     pub new_square_resets: bool,
+    /// Minutes required between consecutive contacts with the same station on one
+    /// band when they fall in different periods. Another station on that band in
+    /// between lifts the wait. Zero means the rule is not used.
+    #[serde(default)]
+    pub bridge_minutes: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -216,6 +221,31 @@ pub struct Scoring {
     /// per-band bonuses.
     #[serde(default)]
     pub bonus: Vec<Bonus>,
+    /// Claimed score is the best N time blocks. Every contact stays in the log.
+    #[serde(default)]
+    pub best_blocks: Option<BestBlocks>,
+}
+
+/// Which time blocks count toward the claimed score. The entrant keeps the whole
+/// log; only the best blocks are added up. Ross Hull uses this for its best
+/// seven or two UTC days.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BestBlocks {
+    /// Setup category whose value selects how many blocks count.
+    pub category: String,
+    /// Category value to a block count, e.g. "7-DAYS" = 7.
+    pub counts: BTreeMap<String, u32>,
+    /// Used when the category is unset or its value is not in `counts`.
+    pub default_count: u32,
+    /// Choose the best blocks separately for each mode, then add those scores.
+    #[serde(default)]
+    pub per_mode: bool,
+    /// Category that limits the entry to one mode. Empty means every mode.
+    #[serde(default)]
+    pub mode_category: String,
+    /// Value of `mode_category` that means every mode, e.g. "MIXED".
+    #[serde(default)]
+    pub all_modes: String,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -230,7 +260,11 @@ pub enum Round {
 impl Round {
     pub fn apply(self, x: f64) -> f64 {
         // Products like 37.5 x 1.5 x 1.2 land a hair below .5; snap before rounding.
-        let x = if self == Round::None { x } else { (x * 1e9).round() / 1e9 };
+        let x = if self == Round::None {
+            x
+        } else {
+            (x * 1e9).round() / 1e9
+        };
         match self {
             Round::None => x,
             Round::Nearest => x.round(),
@@ -294,6 +328,11 @@ pub enum Points {
         /// Measure between the centres of locators truncated to this many characters.
         #[serde(default)]
         max_locator_chars: Option<usize>,
+        /// One point per started step of this many kilometres, then times
+        /// `band_factor`. With 100, 0–99 km is 1 and 100–199 km is 2. Used when
+        /// the band has no `band_table` row. Unset means kilometres times the factor.
+        #[serde(default)]
+        step_km: Option<f64>,
     },
     /// Contacts are counted and not scored.
     None,
@@ -403,7 +442,11 @@ impl ContestDef {
             "text" => {
                 self.exchange.push(ExchField::Text);
                 let label = chosen.cipher_label.trim();
-                self.number_label = if label.is_empty() { "Cipher".into() } else { label.to_string() };
+                self.number_label = if label.is_empty() {
+                    "Cipher".into()
+                } else {
+                    label.to_string()
+                };
             }
             _ => {}
         }
@@ -420,7 +463,8 @@ impl ContestDef {
             return Some(name.clone());
         }
         let zone = code.parse::<u32>().ok().filter(|z| (1..=40).contains(z));
-        zone.filter(|_| list.cq_zones).map(|z| format!("CQ zone {z}"))
+        zone.filter(|_| list.cq_zones)
+            .map(|z| format!("CQ zone {z}"))
     }
 
     /// Whether a `number` code is on the list (or a CQ zone, if those count).
@@ -483,29 +527,99 @@ impl ContestDef {
             && m.kind == MultKind::Number
             && !self.has_field(ExchField::Number)
         {
-            return Err(format!("{}: number multipliers need a number in the exchange", self.id));
+            return Err(format!(
+                "{}: number multipliers need a number in the exchange",
+                self.id
+            ));
         }
         if self.number_list.is_some() && !self.has_field(ExchField::Number) {
-            return Err(format!("{}: number_list needs a number in the exchange", self.id));
+            return Err(format!(
+                "{}: number_list needs a number in the exchange",
+                self.id
+            ));
         }
         if let Some(r) = &self.rover {
             if !self.has_field(ExchField::Number) {
                 return Err(format!("{}: rover needs a number in the exchange", self.id));
             }
-            let listed = self.categories.iter().any(|c| c.key == r.category && c.options.contains(&r.value));
+            let listed = self
+                .categories
+                .iter()
+                .any(|c| c.key == r.category && c.options.contains(&r.value));
             if !listed {
-                return Err(format!("{}: rover needs {} = {} among the categories", self.id, r.category, r.value));
+                return Err(format!(
+                    "{}: rover needs {} = {} among the categories",
+                    self.id, r.category, r.value
+                ));
             }
         }
         for s in &self.sessions {
-            if s.start_minute < 0 || s.minutes <= 0 || s.start_minute + s.minutes > self.duration_minutes {
+            if s.start_minute < 0
+                || s.minutes <= 0
+                || s.start_minute + s.minutes > self.duration_minutes
+            {
                 return Err(format!("{}: sessions must lie within the contest", self.id));
             }
         }
-        if let Points::Distance { band_table, .. } = &self.scoring.points {
+        if let Points::Distance {
+            band_table,
+            step_km,
+            ..
+        } = &self.scoring.points
+        {
             for (band, rows) in band_table {
                 if rows.is_empty() || rows.windows(2).any(|w| w[0].0 >= w[1].0) {
-                    return Err(format!("{}: band_table for {band} must list increasing distances", self.id));
+                    return Err(format!(
+                        "{}: band_table for {band} must list increasing distances",
+                        self.id
+                    ));
+                }
+            }
+            if let Some(step) = *step_km
+                && step <= 0.0
+            {
+                return Err(format!("{}: step_km must be greater than zero", self.id));
+            }
+        }
+        if let Some(bb) = &self.scoring.best_blocks {
+            if self.blocks.is_none() {
+                return Err(format!("{}: best_blocks needs [blocks]", self.id));
+            }
+            if bb.default_count == 0 {
+                return Err(format!(
+                    "{}: best_blocks default_count must be greater than zero",
+                    self.id
+                ));
+            }
+            let cat = self.categories.iter().find(|c| c.key == bb.category);
+            let Some(cat) = cat else {
+                return Err(format!(
+                    "{}: best_blocks category {} is not listed",
+                    self.id, bb.category
+                ));
+            };
+            for key in bb.counts.keys() {
+                if !cat.options.iter().any(|o| o == key) {
+                    return Err(format!(
+                        "{}: best_blocks count {key} is not a {} option",
+                        self.id, bb.category
+                    ));
+                }
+            }
+            if bb.per_mode && !bb.mode_category.is_empty() {
+                let mode_cat = self.categories.iter().find(|c| c.key == bb.mode_category);
+                let Some(mode_cat) = mode_cat else {
+                    return Err(format!(
+                        "{}: best_blocks mode category {} is not listed",
+                        self.id, bb.mode_category
+                    ));
+                };
+                if !bb.all_modes.is_empty() && !mode_cat.options.iter().any(|o| o == &bb.all_modes)
+                {
+                    return Err(format!(
+                        "{}: best_blocks all_modes {} is not a {} option",
+                        self.id, bb.all_modes, bb.mode_category
+                    ));
                 }
             }
         }

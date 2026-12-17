@@ -85,6 +85,8 @@
   let shareStations = $state<ShareStation[]>([]);
   /** Dates the log is shown between, in general logs. */
   let range = $state<DateRange>({ from: "", to: "" });
+  /** Band selected on the entry line, so the log can show only that band. */
+  let entryBand = $state("");
 
   let entry: EntryLine | undefined = $state();
 
@@ -631,6 +633,7 @@
         {:else}
           <EntryLine
             bind:this={entry}
+            bind:band={entryBand}
             bind:check
             contest={view.contest}
             setup={view.setup}
@@ -649,6 +652,7 @@
           <LogTable
             rows={view.qsos}
             contest={view.contest}
+            band={share.role === "scoreboard" ? "" : entryBand}
             highlight={check?.previous[0]?.call ?? ""}
             bind:range
             onedit={(r) => {

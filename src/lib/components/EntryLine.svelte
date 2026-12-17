@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import BandGrid from "./BandGrid.svelte";
   import CodeSuggest from "./CodeSuggest.svelte";
@@ -26,6 +26,7 @@
     type ScpMatches,
   } from "$lib/api";
   import Countdown from "./Countdown.svelte";
+  import { setLocalTime, timeZone } from "$lib/timezone.svelte";
 
   let {
     contest,
@@ -39,6 +40,7 @@
     blockedBands = [],
     bandLock = "",
     onband,
+    band = $bindable(""),
     check = $bindable(null),
   }: {
     contest: ContestDef;
@@ -58,6 +60,8 @@
     bandLock?: string;
     /** Tell the host this PC is using `band`. A rejection puts the previous band back. */
     onband?: (band: string) => Promise<void>;
+    /** The band selected for the contact being entered. */
+    band?: string;
     check?: CheckResult | null;
   } = $props();
 
@@ -70,7 +74,6 @@
   let rcvdLoc = $state("");
   let name = $state("");
   let comment = $state("");
-  let band = $state("");
   let mode = $state("");
   let freqKhz = $state<number | null>(null);
   let followRig = $state(true);
@@ -81,6 +84,9 @@
   let busy = $state(false);
 
   let callInput: HTMLInputElement | undefined = $state();
+  let timeInput: HTMLInputElement | undefined = $state();
+  /** The live clock face. Updated directly so a tick does not redraw the entry line. */
+  let clockEl: HTMLSpanElement | undefined = $state();
   let nrInput: HTMLInputElement | undefined = $state();
   let exchInput: HTMLInputElement | undefined = $state();
   let sentExchInput: HTMLInputElement | undefined = $state();
@@ -318,12 +324,14 @@
   }
 
   function fieldOrder(): HTMLInputElement[] {
+    const time = manualTime ? timeInput : undefined;
     if (general) {
-      return [callInput, rstSentInput, rstInput, nameInput, commentInput].filter(
+      return [time, callInput, rstSentInput, rstInput, nameInput, commentInput].filter(
         (x): x is HTMLInputElement => !!x,
       );
     }
     return [
+      time,
       callInput,
       hasRst ? rstSentInput : undefined,
       hasRst ? rstInput : undefined,
@@ -391,6 +399,43 @@
     return parts.join(" · ");
   }
 
+  function paintClock() {
+    if (clockEl) clockEl.textContent = dateTimeText(new Date().toISOString());
+  }
+
+  onMount(() => {
+    const id = setInterval(paintClock, 1000);
+    return () => clearInterval(id);
+  });
+
+  $effect(() => {
+    // Repaint at once when the operator switches local time and UTC.
+    void timeZone.local;
+    if (clockEl) paintClock();
+  });
+
+  /** The entry clock switches the display zone. The top bar only shows it. */
+  function toggleZone() {
+    if (manualTime) {
+      const iso = parseDateTimeText(timeText);
+      setLocalTime(!timeZone.local);
+      if (iso) timeText = dateTimeText(iso);
+    } else {
+      setLocalTime(!timeZone.local);
+    }
+  }
+
+  async function toggleManualTime(on: boolean) {
+    if (on) {
+      timeText = dateTimeText(new Date().toISOString());
+      await tick();
+      timeInput?.focus();
+      timeInput?.select();
+    } else {
+      callInput?.focus();
+    }
+  }
+
   let sentText = $derived(
     [
       sentRst || defaultRst,
@@ -440,20 +485,6 @@
     {#if rig.connected}
       <label class="check"><input type="checkbox" bind:checked={followRig} /> Follow radio</label>
     {/if}
-    <label class="check">
-      <input
-        type="checkbox"
-        bind:checked={manualTime}
-        onchange={() => manualTime && (timeText = dateTimeText(new Date().toISOString()))}
-      />
-      Enter time
-    </label>
-    {#if manualTime}
-      <input class="mono time" bind:value={timeText} title="QSO time, {zoneLabel()} (YYYY-MM-DD HH:MM)" />
-      {#if futureTime}
-        <span class="warn">QSO time is in the future</span>
-      {/if}
-    {/if}
     {#if general}
       <div class="bandgrid">
         <BandGrid
@@ -469,6 +500,59 @@
   </div>
 
   <div class="fields">
+    <div class="when">
+      <div class="cap">
+        <span
+          class="zone"
+          role="button"
+          tabindex="-1"
+          title="Click to show times in {timeZone.local ? 'UTC' : 'local time'}. Logs and exports are always UTC."
+          onclick={toggleZone}
+          onkeydown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              toggleZone();
+            }
+          }}
+        >Time ({zoneLabel()})</span>
+        <label class="check" title="Type the time instead of using the clock">
+          <input
+            type="checkbox"
+            bind:checked={manualTime}
+            tabindex="-1"
+            onchange={(e) => toggleManualTime(e.currentTarget.checked)}
+          />
+          Edit
+        </label>
+      </div>
+      {#if manualTime}
+        <input
+          class="mono"
+          bind:this={timeInput}
+          bind:value={timeText}
+          data-text="1"
+          autocomplete="off"
+          spellcheck="false"
+          title={futureTime ? "QSO time is in the future" : `QSO time, ${zoneLabel()} (YYYY-MM-DD HH:MM)`}
+          aria-invalid={futureTime}
+        />
+      {:else}
+        <span
+          class="mono face"
+          bind:this={clockEl}
+          role="button"
+          tabindex="-1"
+          title="Click to show times in {timeZone.local ? 'UTC' : 'local time'}. Logs and exports are always UTC."
+          onclick={toggleZone}
+          onkeydown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              toggleZone();
+            }
+          }}
+        ></span>
+      {/if}
+    </div>
     <label class="call">
       Call
       <input
@@ -494,6 +578,8 @@
           title={sentProblem ? `RST sent ${sentProblem}` : ""}
         />
       </label>
+    {/if}
+    {#if hasRst && !hasNr}
       <label class="rst">
         RST rcvd
         <input
@@ -529,6 +615,21 @@
           Moved…
         </button>
       {/if}
+    {/if}
+    {#if hasRst && hasNr}
+      <label class="rst">
+        RST rcvd
+        <input
+          class="mono"
+          class:invalid={!!rcvdProblem}
+          bind:this={rstInput}
+          bind:value={rcvdRst}
+          placeholder={defaultRst}
+          maxlength="4"
+          autocomplete="off"
+          title={rcvdProblem ? `RST rcvd ${rcvdProblem}` : ""}
+        />
+      </label>
     {/if}
     {#if hasNr}
       <label class="nr">
@@ -789,8 +890,56 @@
   .bandgrid {
     margin-left: auto;
   }
-  .time {
-    width: 19ch;
+  .when {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    /* A fixed width, in the same monospace size as the clock, so this
+       column cannot grow and push the callsign onto the next line. */
+    flex: 0 0 auto;
+    width: 18ch;
+    min-width: 0;
+    font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    font-size: 1.2rem;
+  }
+  .when .cap {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .when .check {
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .when .zone {
+    cursor: pointer;
+  }
+  .when input,
+  .when .face {
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 1.2rem;
+  }
+  .when input[aria-invalid="true"] {
+    border-color: var(--warn);
+  }
+  .when .face {
+    color: var(--muted);
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg);
+    line-height: normal;
+    cursor: pointer;
+    text-align: left;
   }
   .log {
     height: 2.6rem;

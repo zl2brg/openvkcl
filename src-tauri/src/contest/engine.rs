@@ -1,4 +1,6 @@
-use super::def::{Bonus, ContestDef, Dim, ExchField, Formula, MultKind, Points, ReworkKind, norm_code};
+use super::def::{
+    BestBlocks, Bonus, ContestDef, Dim, ExchField, Formula, MultKind, Points, ReworkKind, norm_code,
+};
 use crate::model::{LogSetup, Qso};
 use crate::{callsign, geo};
 use chrono::{DateTime, Duration, NaiveTime, Utc};
@@ -181,15 +183,26 @@ pub fn applied_bonuses<'a>(def: &'a ContestDef, setup: &LogSetup) -> Vec<Applied
         .iter()
         .filter_map(|b| {
             if !b.per_band {
-                return category_is(def, setup, b).then_some(AppliedBonus { bonus: b, bands: None });
+                return category_is(def, setup, b).then_some(AppliedBonus {
+                    bonus: b,
+                    bands: None,
+                });
             }
             let bands: Vec<String> = match setup.bonus_bands.get(&b.category) {
-                Some(ticked) => def.bands.iter().filter(|x| ticked.contains(x)).cloned().collect(),
+                Some(ticked) => def
+                    .bands
+                    .iter()
+                    .filter(|x| ticked.contains(x))
+                    .cloned()
+                    .collect(),
                 // Logs from before per-band bonuses claimed them on every band.
                 None if category_is(def, setup, b) => def.bands.clone(),
                 None => Vec::new(),
             };
-            (!bands.is_empty()).then_some(AppliedBonus { bonus: b, bands: Some(bands) })
+            (!bands.is_empty()).then_some(AppliedBonus {
+                bonus: b,
+                bands: Some(bands),
+            })
         })
         .collect()
 }
@@ -197,15 +210,27 @@ pub fn applied_bonuses<'a>(def: &'a ContestDef, setup: &LogSetup) -> Vec<Applied
 fn bonus_factor(bonuses: &[AppliedBonus], band: &str) -> f64 {
     bonuses
         .iter()
-        .filter(|a| a.bands.as_ref().is_none_or(|bands| bands.iter().any(|b| b == band)))
+        .filter(|a| {
+            a.bands
+                .as_ref()
+                .is_none_or(|bands| bands.iter().any(|b| b == band))
+        })
         .map(|a| a.bonus.factor)
         .product()
 }
 
 /// Points for a valid, non-dupe contact, plus distance for distance-scored contests.
-fn points(def: &ContestDef, setup: &LogSetup, bonuses: &[AppliedBonus], q: &Qso) -> (f64, Option<f64>) {
+fn points(
+    def: &ContestDef,
+    setup: &LogSetup,
+    bonuses: &[AppliedBonus],
+    q: &Qso,
+) -> (f64, Option<f64>) {
     let (p, dist) = basic_points(def, setup, q);
-    (def.scoring.round.apply(p * bonus_factor(bonuses, &q.band)), dist)
+    (
+        def.scoring.round.apply(p * bonus_factor(bonuses, &q.band)),
+        dist,
+    )
 }
 
 fn basic_points(def: &ContestDef, setup: &LogSetup, q: &Qso) -> (f64, Option<f64>) {
@@ -246,11 +271,13 @@ fn basic_points(def: &ContestDef, setup: &LogSetup, q: &Qso) -> (f64, Option<f64
             taper_divisor,
             taper_bands,
             max_locator_chars,
+            step_km,
         } => {
             if q.rcvd_locator.len() < 6 || q.sent_locator.len() < 6 {
                 return (0.0, None);
             }
-            let Some(d) = geo::distance_km_limited(&q.sent_locator, &q.rcvd_locator, *max_locator_chars)
+            let Some(d) =
+                geo::distance_km_limited(&q.sent_locator, &q.rcvd_locator, *max_locator_chars)
             else {
                 return (0.0, None);
             };
@@ -259,6 +286,11 @@ fn basic_points(def: &ContestDef, setup: &LogSetup, q: &Qso) -> (f64, Option<f64
                     .find(|(upto, _)| d < *upto)
                     .or(rows.last())
                     .map_or(0.0, |(_, p)| *p)
+            } else if let Some(step) = step_km.as_ref().copied().filter(|s| *s > 0.0) {
+                // Nearest metre, so a distance that lands on a step is not left just under it.
+                let km = (d * 1_000.0).round() / 1_000.0;
+                let steps = (km / step).floor() + 1.0;
+                steps * band_factor.get(&q.band).copied().unwrap_or(0.0)
             } else {
                 let mut km = d;
                 if let Some(t) = taper_km
@@ -279,6 +311,22 @@ fn basic_points(def: &ContestDef, setup: &LogSetup, q: &Qso) -> (f64, Option<f64
         }
         Points::None => (0.0, None),
     }
+}
+
+/// When this contact can be worked again: the next period, or later if the
+/// five-minute gap across the hour has not elapsed yet.
+fn again_at(
+    def: &ContestDef,
+    start: DateTime<Utc>,
+    block: i64,
+    contact: DateTime<Utc>,
+) -> Option<DateTime<Utc>> {
+    let period = def.block_start(start, block + 1);
+    if def.rework.bridge_minutes <= 0 {
+        return period;
+    }
+    let bridge = contact + Duration::minutes(def.rework.bridge_minutes);
+    Some(period.filter(|t| *t >= bridge).unwrap_or(bridge))
 }
 
 fn dupe_key(def: &ContestDef, setup: &LogSetup, q: &Qso, block: i64) -> String {
@@ -317,7 +365,11 @@ fn dupe_key(def: &ContestDef, setup: &LogSetup, q: &Qso, block: i64) -> String {
 fn norm_number(s: &str) -> String {
     let s = norm_code(s);
     let t = s.trim_start_matches('0');
-    if t.is_empty() && !s.is_empty() { "0".into() } else { t.to_string() }
+    if t.is_empty() && !s.is_empty() {
+        "0".into()
+    } else {
+        t.to_string()
+    }
 }
 
 /// The multiplier a contact counts towards, before splitting by band/mode/block.
@@ -332,7 +384,10 @@ fn mult_value(def: &ContestDef, setup: &LogSetup, q: &Qso, prefix: &str) -> Opti
             let n = norm_number(&q.rcvd_exch);
             let well_formed = match def.number_list {
                 // Codes not on the list don't count; with no list loaded, take any code.
-                Some(_) => n.chars().all(|c| c.is_ascii_alphanumeric()) && def.number_valid(&n) != Some(false),
+                Some(_) => {
+                    n.chars().all(|c| c.is_ascii_alphanumeric())
+                        && def.number_valid(&n) != Some(false)
+                }
                 None => n.chars().all(|c| c.is_ascii_digit()),
             };
             if n.is_empty() || !well_formed {
@@ -351,7 +406,13 @@ fn mult_value(def: &ContestDef, setup: &LogSetup, q: &Qso, prefix: &str) -> Opti
     (!excluded).then_some(value)
 }
 
-fn mult_key(def: &ContestDef, setup: &LogSetup, q: &Qso, value: &str, block: i64) -> Option<String> {
+fn mult_key(
+    def: &ContestDef,
+    setup: &LogSetup,
+    q: &Qso,
+    value: &str,
+    block: i64,
+) -> Option<String> {
     let m = def.multiplier.as_ref()?;
     let mut key = value.to_string();
     for dim in &m.per {
@@ -379,6 +440,9 @@ pub fn evaluate(def: &ContestDef, setup: &LogSetup, qsos: &[Qso]) -> Evaluation 
     let groups = def.score_groups.len().max(1);
     let mut tallies: Vec<Tally> = (0..groups).map(|_| Tally::default()).collect();
     let mut last_worked: HashMap<String, DateTime<Utc>> = HashMap::new();
+    // The latest counted contact on each band: call, time and result index.
+    // A repeat across a period change needs a gap, unless someone else was worked in between.
+    let mut last_on_band: HashMap<String, (String, DateTime<Utc>, usize)> = HashMap::new();
     // The result index of the contact each `last_worked` entry came from.
     let mut last_index: HashMap<String, usize> = HashMap::new();
     let mut results = vec![QsoResult::default(); qsos.len()];
@@ -386,7 +450,11 @@ pub fn evaluate(def: &ContestDef, setup: &LogSetup, qsos: &[Qso]) -> Evaluation 
     let mut invalid_count = 0;
     let mut by_band: BTreeMap<String, u32> = BTreeMap::new();
     let bonuses = applied_bonuses(def, setup);
-    let rover_wait = def.rover.as_ref().filter(|_| def.is_rover(setup)).map(|r| r.move_minutes);
+    let rover_wait = def
+        .rover
+        .as_ref()
+        .filter(|_| def.is_rover(setup))
+        .map(|r| r.move_minutes);
     // The rover's last contact: when, and from which area.
     let mut last_from: Option<(DateTime<Utc>, String)> = None;
 
@@ -428,7 +496,24 @@ pub fn evaluate(def: &ContestDef, setup: &LogSetup, qsos: &[Qso]) -> Evaluation 
                 ReworkKind::Block => {
                     r.dupe = last_worked.contains_key(&key);
                     if r.dupe {
+                        // Same period. If this station is still the last one worked on
+                        // the band, the five-minute gap can run past the hour.
                         r.next_ok = def.block_start(setup.start, block + 1);
+                        if def.rework.bridge_minutes > 0
+                            && let Some((prev_call, prev_time, _)) = last_on_band.get(&q.band)
+                            && prev_call == &callsign::normalize(&q.call)
+                        {
+                            r.next_ok = again_at(def, setup.start, block, *prev_time);
+                        }
+                    } else if def.rework.bridge_minutes > 0
+                        && let Some((prev_call, prev_time, _)) = last_on_band.get(&q.band)
+                        && prev_call == &callsign::normalize(&q.call)
+                        && q.time < *prev_time + Duration::minutes(def.rework.bridge_minutes)
+                    {
+                        // Consecutive contacts with this station on this band, across
+                        // the hour, with nobody else worked on the band in between.
+                        r.dupe = true;
+                        r.next_ok = Some(*prev_time + Duration::minutes(def.rework.bridge_minutes));
                     }
                 }
                 ReworkKind::Interval => {
@@ -448,13 +533,25 @@ pub fn evaluate(def: &ContestDef, setup: &LogSetup, qsos: &[Qso]) -> Evaluation 
                 continue;
             }
             last_worked.insert(key.clone(), q.time);
+            if def.rework.bridge_minutes > 0 {
+                let call = callsign::normalize(&q.call);
+                // Someone else on this band lifts the five-minute wait for the station before.
+                if let Some((prev_call, _, prev_i)) = last_on_band.get(&q.band).cloned()
+                    && prev_call != call
+                    && results[prev_i].rework_at.is_some()
+                {
+                    results[prev_i].rework_at =
+                        def.block_start(setup.start, results[prev_i].block + 1);
+                }
+                last_on_band.insert(q.band.clone(), (call, q.time, i));
+            }
             // Only the latest contact with this station shows when it can be worked again.
             if let Some(prev) = last_index.insert(key, i) {
                 results[prev].rework_at = None;
             }
             r.rework_at = match def.rework.kind {
                 ReworkKind::Never | ReworkKind::Off => None,
-                ReworkKind::Block => def.block_start(setup.start, block + 1),
+                ReworkKind::Block => again_at(def, setup.start, block, q.time),
                 ReworkKind::Interval => Some(q.time + Duration::minutes(def.rework.minutes)),
             };
         }
@@ -486,33 +583,190 @@ pub fn evaluate(def: &ContestDef, setup: &LogSetup, qsos: &[Qso]) -> Evaluation 
         by_band: by_band.into_iter().collect(),
         ..Default::default()
     };
-    for (gi, t) in tallies.iter().enumerate() {
-        let name = def
-            .score_groups
-            .get(gi)
-            .map(|g| g.name.clone())
-            .unwrap_or_else(|| "Total".into());
-        let value = match def.scoring.formula {
-            Formula::SumPoints => t.points,
-            Formula::PointsTimesMults => t.points * t.mults.len() as f64,
-            Formula::BlockPointsTimesMults => t
-                .blocks
-                .values()
-                .map(|(p, m)| p * m.len() as f64)
-                .sum(),
+    if let Some(bb) = &def.scoring.best_blocks {
+        apply_best_blocks(def, setup, bb, qsos, &results, &mut score);
+    } else {
+        for (gi, t) in tallies.iter().enumerate() {
+            let name = def
+                .score_groups
+                .get(gi)
+                .map(|g| g.name.clone())
+                .unwrap_or_else(|| "Total".into());
+            let value = match def.scoring.formula {
+                Formula::SumPoints => t.points,
+                Formula::PointsTimesMults => t.points * t.mults.len() as f64,
+                Formula::BlockPointsTimesMults => {
+                    t.blocks.values().map(|(p, m)| p * m.len() as f64).sum()
+                }
+            }
+            .ceil();
+            score.qsos += t.qsos;
+            score.total += value;
+            score.groups.push(GroupScore {
+                name,
+                qsos: t.qsos,
+                points: t.points,
+                mults: t.mults.len() as u32,
+                score: value,
+            });
         }
-        .ceil();
-        score.qsos += t.qsos;
+    }
+    Evaluation { results, score }
+}
+
+fn category_value(def: &ContestDef, setup: &LogSetup, key: &str) -> String {
+    if key.is_empty() {
+        return String::new();
+    }
+    setup
+        .categories
+        .get(key)
+        .cloned()
+        .or_else(|| {
+            def.categories
+                .iter()
+                .find(|c| c.key == key)
+                .map(|c| c.default.clone())
+        })
+        .unwrap_or_default()
+}
+
+fn best_count(def: &ContestDef, setup: &LogSetup, bb: &BestBlocks) -> u32 {
+    let value = category_value(def, setup, &bb.category);
+    bb.counts
+        .get(&value)
+        .copied()
+        .unwrap_or(bb.default_count)
+        .max(1)
+}
+
+/// `None` means every mode. `Some` is one mode group, such as `"PH"`.
+fn best_mode_filter(def: &ContestDef, setup: &LogSetup, bb: &BestBlocks) -> Option<String> {
+    if !bb.per_mode || bb.mode_category.is_empty() {
+        return None;
+    }
+    let value = category_value(def, setup, &bb.mode_category);
+    if value.is_empty() || value == bb.all_modes || value == "MIXED" || value == "ALL" {
+        return None;
+    }
+    Some(match value.as_str() {
+        "SSB" | "PH" | "PHONE" => "PH".into(),
+        "CW" => "CW".into(),
+        "DIGI" | "DG" | "DIGITAL" => "DG".into(),
+        "RY" | "RTTY" => "RY".into(),
+        other => other.to_string(),
+    })
+}
+
+fn mode_label(group: &str) -> String {
+    match group {
+        "PH" => "Phone".into(),
+        "CW" => "CW".into(),
+        "DG" => "Digital".into(),
+        "RY" => "RTTY".into(),
+        other => other.to_string(),
+    }
+}
+
+/// Blocks that count: the `n` with the most points, earlier blocks winning a tie.
+fn top_blocks(blocks: &BTreeMap<i64, f64>, n: u32) -> HashSet<i64> {
+    let mut ranked: Vec<(i64, f64)> = blocks.iter().map(|(k, v)| (*k, *v)).collect();
+    ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    ranked
+        .into_iter()
+        .take(n as usize)
+        .map(|(k, _)| k)
+        .collect()
+}
+
+/// Replace the summed score with the best N blocks. Contact points are unchanged.
+fn apply_best_blocks(
+    def: &ContestDef,
+    setup: &LogSetup,
+    bb: &BestBlocks,
+    qsos: &[Qso],
+    results: &[QsoResult],
+    score: &mut Score,
+) {
+    let n = best_count(def, setup, bb);
+    let filter = best_mode_filter(def, setup, bb);
+    let mut modes: Vec<String> = Vec::new();
+    if let Some(g) = &filter {
+        modes.push(g.clone());
+    } else if bb.per_mode {
+        for m in &def.modes {
+            let g = def.mode_group(m);
+            if !modes.contains(&g) {
+                modes.push(g);
+            }
+        }
+    } else {
+        modes.push(String::new());
+    }
+
+    struct Bucket {
+        blocks: BTreeMap<i64, f64>,
+        qsos: BTreeMap<i64, u32>,
+    }
+    let mut buckets: BTreeMap<String, Bucket> = BTreeMap::new();
+    for mode in &modes {
+        buckets.insert(
+            mode.clone(),
+            Bucket {
+                blocks: BTreeMap::new(),
+                qsos: BTreeMap::new(),
+            },
+        );
+    }
+    for (q, r) in qsos.iter().zip(results.iter()) {
+        if r.invalid.is_some() || r.dupe {
+            continue;
+        }
+        let group = if bb.per_mode {
+            def.mode_group(&q.mode)
+        } else {
+            String::new()
+        };
+        if filter.as_ref().is_some_and(|f| f != &group) {
+            continue;
+        }
+        let Some(bucket) = buckets.get_mut(&group) else {
+            continue;
+        };
+        *bucket.blocks.entry(r.block).or_default() += r.points;
+        *bucket.qsos.entry(r.block).or_default() += 1;
+    }
+
+    for mode in modes {
+        let bucket = buckets.remove(&mode).unwrap_or(Bucket {
+            blocks: BTreeMap::new(),
+            qsos: BTreeMap::new(),
+        });
+        let chosen = top_blocks(&bucket.blocks, n);
+        let points: f64 = chosen
+            .iter()
+            .map(|b| bucket.blocks.get(b).copied().unwrap_or(0.0))
+            .sum();
+        let qsos: u32 = chosen
+            .iter()
+            .map(|b| bucket.qsos.get(b).copied().unwrap_or(0))
+            .sum();
+        let value = points.ceil();
+        let name = if mode.is_empty() {
+            format!("Best {n} days")
+        } else {
+            format!("{} · best {n} days", mode_label(&mode))
+        };
+        score.qsos += qsos;
         score.total += value;
         score.groups.push(GroupScore {
             name,
-            qsos: t.qsos,
-            points: t.points,
-            mults: t.mults.len() as u32,
+            qsos,
+            points,
+            mults: 0,
             score: value,
         });
     }
-    Evaluation { results, score }
 }
 
 /// A general log: every contact counts, with no dupes, points or contest rules.

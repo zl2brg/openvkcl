@@ -1,72 +1,64 @@
-# Multi-station shared logging
+# Several radios, one log
 
-Design note for running OpenVKCL on several PCs against **one** contest log.
-Typical use: multi-op field day or club station. Each PC logs on a **different band**.
-The PC that opens the log is the host. Other PCs join it on the LAN.
+One contest log, several copies of OpenVKCL. The usual case is a multi-operator field day or a second radio on the same PC. The copy that opens the `.ovkcl` is the host and the only writer. The others join it on the LAN, each on its own band, with its own radio. The implementation is [`src-tauri/src/multi.rs`](../src-tauri/src/multi.rs).
 
-## Decided
+A copy is either the host or a client. Opening a log while joined is refused, and joining while a log is open is refused. Closing the log stops the host. Leaving the shared log releases that copy's band.
 
-- The link is on the LAN. Field day does not need the internet.
-- The host is the app that opens the log. New log and Open log make this PC the host, and it is the only process that writes the `.ovkcl`. Closing the log stops hosting.
-- A client joins that open log and does not open a file. Clients log, follow their own radio, and send contacts to the host.
-- Setup stays on the host: contest, categories, sent exchange, and generic options. Clients use that setup and do not change it.
-- A client can edit contacts on its own band. The host writes the change. A client cannot edit contacts on another station's band.
-- One station per band. A client cannot use a band the host or another client is already logging. The host cannot select a band a client is logging on. That includes the band control and the radio moving onto a taken band. A band stays taken while that station is joined, including across a dropped link. Leaving the shared log releases it.
-- If the link drops, the client keeps new contacts locally and sends them, in order, when the connection returns. The host allocates serials, applies the contest's dupe rules, and writes the file. The client does not write an `.ovkcl`.
+## Host
 
-```mermaid
-flowchart LR
-  client["Client PC\nown band, own radio"]
-  cache["Local cache\nwhile the link is down"]
-  host["Host PC\nonly writer of the .ovkcl"]
-  client -->|LAN, link up| host
-  client -->|link down| cache
-  cache -->|link restored, in order| host
+**New log** or **Open** starts a TCP listener. It binds port 7374, or port 0 when 7374 is already taken, so a second copy on the same PC can host nothing and still join the first. The share bar shows **Host** and the address other copies use.
+
+The host sends a UDP broadcast about once a second to port 7375:
+
+```text
+openvkcl<TAB>{tcp port}<TAB>{contest name}<TAB>{callsign}
 ```
 
-## What we have today
+**Find** listens on 7375 for a couple of seconds and lists what it hears. A typed address still works when broadcasts do not cross the network. A bare address uses port 7374. `host:port` is used when the host did not get 7374.
 
-- One `.ovkcl` SQLite file, opened by a single process ([`src-tauri/src/store.rs`](../src-tauri/src/store.rs)).
-- QSOs are loaded into memory (`OpenLog.qsos`); scoring and dupes are recomputed in Rust on each change ([`src-tauri/src/contest/engine.rs`](../src-tauri/src/contest/engine.rs)).
-- Serials are the highest number already in that memory, plus one, per band when the contest says so (`next_sent_nr` in [`src-tauri/src/commands.rs`](../src-tauri/src/commands.rs)).
-- The per-contact `operator` column exists, but logging stores it blank. `Station.operators` is only the Cabrillo header list.
-- `view()` sends every row to the UI.
+The first thing a TCP connection receives is an offer: contest name, host callsign, the contest's bands, and who holds each band. **Check address** is that offer and nothing more. The connection used for Check is not a join.
 
-Putting the file on a network share and opening it from two PCs will not work reliably (locking, stale in-memory state, serial races).
+## Clients
 
-## How a contact is logged
+**Join a shared log** does not open a file. The operator types a callsign and picks a free band, or ticks **Scoreboard only** and sends no band. The host answers with the full log. From then on the client shows **Client** and that band, and every later write on the host is pushed out as a full log view.
 
-| Concern | Rule |
+Two copies may use the same callsign. The host tells them apart by a number it assigns, stored on the client as `client-number`. The next join from that copy sends the number back and takes the same band. A second copy that is already connected, even with the same callsign, is given a new number and is a separate station. The host remembers the next number in `client-numbers.json`.
+
+A scoreboard is a client with an empty band. It sees the log. It cannot log, edit, delete, or hold a band.
+
+## Bands
+
+One station per band, both ways. A client cannot take the host's band or another client's band. The host cannot move onto a band a client holds, from the band control or by logging a contact. A radio set to follow will not move the entry line onto a taken band.
+
+A seat is the client number, not the callsign. The band stays taken when the TCP connection drops. The seat is marked disconnected and the band is still held. **Leave** removes the seat and frees the band. A reconnect that presents the same client number claims that band again. Each claim has a generation, so a late close of the old socket does not release a band the new connection already holds.
+
+## What the host writes
+
+The client sends log, edit, delete, and band-change requests. The host applies them to the open log.
+
+| Request | What the host does |
 | --- | --- |
-| Role | The app that opens the `.ovkcl` is the host. Join does not open a file. |
-| Band | One station per band. A client cannot take a band the host or another client is using, and the host cannot take a client's band. |
-| Dupes | The host sees the combined log. A contact cached while offline is checked when the host writes it. |
-| Serials | The host assigns the number when it writes, including contacts that waited in a client cache. |
-| Score | The host holds the combined log and runs the contest engine. |
-| Rig | Each PC keeps its own radio connection. |
-| Operator | Each client sets an operator call; the host stamps it on that client's contacts. |
-| Edits | A client can edit contacts on its band. The host writes the change. |
+| Log | Checks the contact is on that client's band, stamps the operator call from the join, assigns the serial, runs the contest rules, and writes the row. |
+| Edit | Allowed only when the stored contact and the edited contact are both on that client's band. The host writes the change. |
+| Delete | Allowed only for a contact on that client's band. The host writes the delete. |
+| Band | Moves that client's seat. Refused when the new band is held. |
+| Check | Dupe and scoring preview. Nothing is written. |
+| Export | Cabrillo, ADIF, or the score sheet, rendered by the host. The client saves the file. |
 
-A global serial series stays consistent because only the host hands out numbers. A contact cached during an outage gets the next number at the moment the host writes it, after anything logged on the other bands while the link was down.
+Setup, a new log, opening a log, and ADIF import stay on the host. After every successful log, edit, or delete the host sends the full log view to the joined clients.
 
-## What not to do
+Serial numbers and dupe rules run at the moment the host writes, against the combined log. A contact that waited offline is numbered after anything logged on the other bands while the link was down. A contact the host marks as a duplicate is still logged, with no points, and the client is told. A contact the host refuses is not written, and the client is shown the reason.
 
-- A shared folder `.ovkcl` on SMB or NFS. SQLite over those shares corrupts or misses dupes.
-- One file per band, merged only at Cabrillo time. Live dupes and the score need the combined log.
-- Peer sync, where every PC writes and the logs merge later. Serials and conflicts belong on the host.
-- A cloud service. The LAN is the connection.
+The host callsign is the operator on contacts logged at the host. A client's operator is the callsign it joined with, uppercased, not a separate name typed per contact.
 
-## What the app does
+## While the link is down
 
-1. The PC that opens the log listens, and a second PC can send a contact that is written into that file.
-2. One station per band, in both directions. Dupes, serials, and the score come from the host. A client keeps contacts in order while the host cannot be reached, and sends them when the same host is back.
-3. A client can edit and delete contacts on its own band. Setup stays on the host. Cabrillo, ADIF, and the score sheet can be pulled.
-4. A scoreboard is a client that never claims a band.
+Log, edit, delete, and band changes are queued on the client when the host is offline. They are stored under that copy's files directory, and once the host has numbered the copy they live in `clients/{number}/multi-queue.json`. Check and export are not queued. A send that times out ("The host didn't answer", 8 seconds) is not queued either. The queue is sent in order when that same host accepts the connection again.
 
-## Decided
+A queued contact the host then marks as a duplicate is logged, and the client shows that. Any other refusal drops that one queued request and shows the reason. The rest of the queue continues.
 
-- The open log sends a UDP beacon about once a second on port 7375, with the TCP port, contest name, and callsign. Join lists what it hears. A typed `host:port` still works when broadcasts are dropped. The TCP port is 7374 unless that port is already taken.
-- A client may delete a contact on its own band. The host writes the delete. A client cannot delete another station's band.
-- A client can pull Cabrillo, ADIF, and the score sheet. The host renders the text and the client saves the file. ADIF import stays on the host.
-- A cached contact the host marks as a duplicate is still logged, with no points, and the client is told. A contact the host refuses is dropped from the queue and the reason is shown.
-- A scoreboard joins with no band. It sees the log and cannot log or edit.
+Joining a different host while items are waiting is refused until those items are discarded. **Leave** drops the connection and frees the band. It does not throw away a queue for the host just left. Discard is the separate action that clears a queue.
+
+## What this does not do
+
+The `.ovkcl` is not opened over a shared folder. SQLite on SMB or NFS will corrupt the file or miss a dupe. There is one file, written only by the host. Clients do not merge logs with each other, and nothing is sent off the LAN.

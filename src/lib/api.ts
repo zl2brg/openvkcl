@@ -544,6 +544,7 @@ export const api = {
   flexDiscover: () => invoke<FlexRadio[]>("flex_discover"),
   serialPorts: () => invoke<SerialPort[]>("serial_ports"),
   appVersion: () => invoke<string>("app_version"),
+  hamlibVersion: () => invoke<string | null>("hamlib_version"),
   scpStatus: () => invoke<ScpStatus>("scp_status"),
   scpDownload: () => invoke<ScpStatus>("scp_download"),
   scpImport: (path: string) => invoke<ScpStatus>("scp_import", { path }),

@@ -12,12 +12,19 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
 ## Features
 
 - WIA contests: Remembrance Day, Trans-Tasman Low-Band, Harry Angel Sprint,
-  John Moyle Memorial Field Day and the VHF-UHF Field Days. Where the rules
+  John Moyle Memorial Field Day, the VHF-UHF Field Days and the Ross Hull
+  Memorial Contest. Where the rules
   restart serial numbers at 001 on each band, choosing that category ticks
   "Separate serial numbers on each band": any multi-operator entry in the
   VHF-UHF Field Day, multi-two and multi-multi in John Moyle, and multi-multi
   in Trans-Tasman. Single-operator entries keep one series, as do multi-single
-  entries in John Moyle and Trans-Tasman.
+  entries in John Moyle and Trans-Tasman. Ross Hull runs through January. One
+  contact per station, band and mode counts on each UTC day. Each contact scores
+  one point per 100 km or part thereof, times the band factor (6 m ×2, 2 m ×3,
+  70 cm ×5, 23 cm ×8, 13 cm and up ×10). The claimed score is the best seven UTC
+  days, or the best two; an all-mode entry adds each mode's own best days. Start
+  the log at 0000 UTC on 1 January so those days fall on UTC midnights. The log
+  keeps every contact.
 - WIA VK Shires: shire codes checked against the WIA's own shire list, which
   you can replace whenever the WIA publishes a new one (see
   [VK Shires](#vk-shires)), CQ zones from stations outside VK, and shires and
@@ -27,15 +34,20 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
   numbers per band, and branch-number multipliers.
 - NZART VHF-UHF-SHF-EHF contests: DX Weekend, Low Band, Microwave and Field Day,
   with hourly periods, the Table 1 distance scores, points per km above 70 cm,
-  and the machine-mode, QRP and field-station multipliers. Microwave bands are
-  labelled in GHz in the UI (`1.2G`, `2.3G`, …); Cabrillo still uses the same
-  band designators.
+  and the machine-mode, QRP and field-station multipliers. A station may be
+  worked once per band in each hour. A repeat that crosses the hour is a dupe
+  unless another station was logged on that band in between, or at least five
+  minutes have passed. The ⏱ again timer runs past the hour for those five
+  minutes, and drops back to the hour once another station is logged on the
+  band. Microwave bands are labelled in GHz in the UI (`1.2G`, `2.3G`, …);
+  Cabrillo still uses the same band designators.
 - Live dupe checking with each contest's re-work rules (time intervals, time
   blocks, new grid square), points, multipliers and running score. When a
   station is a dupe, the wait is shown as “in 60 mins” (and counts down), and
   each contact in the log shows a ⏱ countdown beside the call until that
   station can be worked again on that band and mode. Click a column header to
-  sort the log; use **Search log** (Ctrl+F / ⌘F) to find a callsign.
+  sort the log; use **Search log** (Ctrl+F / ⌘F) to find a callsign. Tick
+  **Current band** to list only contacts on the band selected on the entry line.
 - Distance scoring from 6, 8 or 10-character Maidenhead locators.
 - A generic contest for events that are not in the list, such as QRP Hours or a
   sprint whose exchange is the air temperature. You name it, set the length and
@@ -68,7 +80,9 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
   for each contact).
 - Radio control for any radio Hamlib supports (just pick the model and serial
   port), FLRig, TCI (cudaSDR, ExpertSDR, Thetis) or a FlexRadio over the
-  network: band, mode and frequency follow the radio.
+  network: band, mode and frequency follow the radio. The Windows installer
+  includes Hamlib 4.7.2. Linux and macOS use the Hamlib installed on that
+  computer. Microwave transverter frequencies need Hamlib 4.6.1 or later.
 - Super Check Partial: matching calls from MASTER.SCP and your log, plus N+1
   (one character different) suggestions, as you type. Download the latest
   MASTER.SCP from **Lookups…** or import your own file. MASTER.SCP and the
@@ -100,20 +114,25 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
    Super Check Partial matches appear underneath (calls already in the log are
    highlighted; click one to use it), with the QRZ.com details when enabled.
 3. **Space** moves to the next exchange field, **Enter** logs, **Esc** clears.
-   RST sent is shown before RST received. In a contest, Space and Tab go from
-   the call to RST sent, then RST received, then the serial, number and locator. In a general log
-   it goes call, RST sent, RST received, name, then comment. **Tab** does the
-   same (and also works in name and comment, where Space types a space), but
-   stops on the **Log** button after the last field; **Shift+Tab** goes back.
-   Both wrap round to the call.
+   The time is shown to the left of the callsign, from the PC clock, and it is
+   not a field until **Edit** is ticked. With Edit off, the callsign is still
+   the first field. Tick **Edit** to log a contact at a chosen time; a time
+   more than a minute ahead is marked as in the future. Click that time, or
+   the Time (local) / Time (UTC) label, to switch the display between local
+   time and UTC. The clock in the top bar shows the same time and does not
+   switch it. The log and exports always use UTC.
+   In a contest the row is call, RST sent, the exchange you are sending, RST
+   received, then the number received. Space and Tab go from the call to RST
+   sent, then RST received, then the serial, number and locator. In a general
+   log it goes call, RST sent, RST received, name, then comment. **Tab** does
+   the same (and also works in name and comment, where Space types a space),
+   but stops on the **Log** button after the last field; **Shift+Tab** goes
+   back. Both wrap round to the call.
    Without a radio connected, **Alt+Up/Down** changes band and **Alt+Left/Right** changes mode.
-   Tick **Enter time** to log a contact at a chosen time. A time more than a
-   minute ahead is marked as in the future.
 4. Double-click a contact in the log to edit it, or right-click for Edit /
-   Delete (delete asks for a second click to confirm). The same future-time
-   warning appears when editing. Click the clock to show times in UTC or local
-   time; the log and exports always use UTC. The sun/moon icon next to it
-   switches between dark and light appearance.
+   Delete (delete asks for a second click to confirm). Drag the edit dialog by
+   its title bar. The same future-time warning appears when editing. The
+   sun/moon icon at the top right switches between dark and light appearance.
 5. **Cabrillo…** previews the log and saves it for upload to
    [vklogchecker.com](https://www.vklogchecker.com).
 6. **Score sheet** writes per-band log sheets (CSV) with the period, points,
@@ -123,7 +142,7 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
    and signed declaration to vhfcontest@nzart.org.nz within two weeks. To claim
    the multipliers, tick the bands you ran QRP on and set *Station* to PORTABLE
    (field station) in the setup.
-7. **About** shows the version, licence and author details.
+7. **About** shows the version, licence, author, and the Hamlib OpenVKCL will run.
 
 ### Several radios, one log
 
@@ -154,7 +173,10 @@ shared log** from the second and pick the other band.
 While a log is shared:
 
 - A band already in use cannot be selected, including when the host changes
-  band. A station that drops its link keeps its band until it leaves.
+  band or a radio set to follow moves onto it. A station that drops its link
+  keeps its band until it leaves. Two copies with the same callsign are
+  separate stations. The host gives each joining copy a number, and that copy
+  takes the same band back when it joins again.
 - If the host cannot be reached, the client holds new, edited and deleted
   contacts and sends them in order when that same host is back. A held contact
   the host marks as a duplicate is still logged. **Leave** drops the connection
@@ -209,9 +231,12 @@ OpenVKCL talks to the radio through one of:
 - **A radio on a USB or serial port** - pick the radio model (any radio
   [Hamlib](https://hamlib.github.io) supports), the serial port and baud rate.
   OpenVKCL runs Hamlib's `rigctld` for you while connected and restarts it if
-  the radio is switched off and on. `rigctld` is included in the Windows
-  installer; on Linux the `.deb`/`.rpm` pull in Hamlib (or
-  `sudo apt install libhamlib-utils`), and on macOS install it with
+  the radio is switched off and on. It holds DTR and RTS low when it opens the
+  port, so a radio that treats either line as PTT stays in receive. The Windows
+  installer includes Hamlib 4.7.2. Linux and macOS use the Hamlib installed on
+  that computer. Microwave transverter frequencies need Hamlib 4.6.1 or later,
+  the first release that reads the 6-byte CI-V frequency those radios send
+  above 1.4 GHz. Ubuntu 24.04's package is 4.5.5. On macOS,
   `brew install hamlib`. On Linux your user needs to be in the `dialout` group
   to open serial ports.
 - **A rigctld you run yourself** (default port 4532), e.g. on another computer:
@@ -238,10 +263,10 @@ submenu exists (KDE with `extra-xdg-menus`), otherwise under Internet.
 
 ## Contest definitions
 
-How the five distance-scored contests turn a locator pair into points is
+How the distance-scored contests turn a locator pair into points is
 described in [Radial distance scoring](docs/radial-distance-scoring.md).
-The other contests award fixed points. The design notes for shared logging are
-in [Multi-station shared logging](docs/multi-station-logging.md).
+The other contests award fixed points. How several radios share one log is
+described in [Several radios, one log](docs/multi-station-logging.md).
 
 Contest rules live in TOML files in [`src-tauri/contests`](src-tauri/contests)
 and are built into the app. To change a rule without rebuilding, or to add a

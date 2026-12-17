@@ -102,7 +102,7 @@
   }
 </script>
 
-<Modal title={`Edit QSO with ${row.call}`} {onclose}>
+<Modal title={`Edit QSO with ${row.call}`} {onclose} movable>
   <div class="form">
     <div class="row">
       <label>Time ({zoneLabel()}) <input class="mono" bind:value={timeText} /></label>

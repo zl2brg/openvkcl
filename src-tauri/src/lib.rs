@@ -76,6 +76,7 @@ pub fn run() {
             commands::flex_discover,
             commands::serial_ports,
             commands::app_version,
+            commands::hamlib_version,
             commands::scp_status,
             commands::scp_download,
             commands::scp_import,

@@ -1,6 +1,6 @@
 # Radial distance scoring
 
-Five contests set `kind = "distance"` and score each contact from the distance between the two stations. They are the NZART VHF DX Weekend, VHF Field Day, Low Band Contest and Microwave Contest, and the WIA VHF-UHF Field Day. The measurement and the arithmetic live in [`src-tauri/src/geo.rs`](../src-tauri/src/geo.rs) and in `basic_points` / `points` in [`src-tauri/src/contest/engine.rs`](../src-tauri/src/contest/engine.rs). The brackets, factors and bonuses are set in the contest files under [`src-tauri/contests`](../src-tauri/contests).
+Six contests set `kind = "distance"` and score each contact from the distance between the two stations. They are the NZART VHF DX Weekend, VHF Field Day, Low Band Contest and Microwave Contest, the WIA VHF-UHF Field Day, and the WIA Ross Hull Memorial Contest. The measurement and the arithmetic live in [`src-tauri/src/geo.rs`](../src-tauri/src/geo.rs) and in `basic_points` / `points` in [`src-tauri/src/contest/engine.rs`](../src-tauri/src/contest/engine.rs). The brackets, factors and bonuses are set in the contest files under [`src-tauri/contests`](../src-tauri/contests).
 
 The other contests use fixed points and never store a distance: NZART Jock White Memorial Field Day, NZART Memorial Contest, NZART Sangster Shield, WIA Remembrance Day, WIA Trans-Tasman Low-Band, WIA Harry Angel Memorial 80m Sprint, and WIA John Moyle Memorial Field Day.
 
@@ -16,7 +16,7 @@ Dupes and invalid contacts (a callsign, band or mode the contest does not accept
 
 ## From a distance to a basic score
 
-A band listed in `band_table` uses the table. Every other band uses kilometres times that band's factor. The table wins when a band appears in both.
+A band listed in `band_table` uses the table. When the contest sets `step_km` and the band has no table row, each started step is one point and the band factor multiplies that count. Every other band uses kilometres times that band's factor. The table wins when a band appears in both.
 
 ### Table
 
@@ -67,7 +67,7 @@ For a contact that has a distance, the engine applies these in order:
 1. Round the basic score. Every NZART VHF contest sets `round = "nearest"`. WIA leaves the score as calculated (`round` defaults to none). Nearest rounding first snaps the value to the nearest 10⁻⁹, so a product that should land on .5 is not left a hair under the halfway point by binary floating point, then rounds half away from zero.
 2. Multiply by the mode factor. NZART RTTY (`RY`) and digital (`DG`) are ×1.5. Phone and CW are absent from the mode map, so they stay ×1. WIA has no mode map, so every mode stays ×1. This product is not rounded on its own.
 3. Multiply by the bonus product, then round again with the same rule as step 1. NZART QRP (`CATEGORY-POWER = QRP`) is ×1.5 on the bands ticked in the setup. A field station (`CATEGORY-STATION = PORTABLE`) is ×1.2 on every contact. The two multiply, so a ticked band with both is ×1.8, and an unticked band with only the field station is ×1.2. A log that has QRP set and no band list, from before the per-band checkboxes, takes the QRP bonus on every band. WIA has no scoring bonus, so this step multiplies by 1 and, with no rounding rule, leaves the contact points unchanged.
-4. Each score group's claimed score is the ceiling of that group's point sum (`evaluate`, after `sum_points`). NZART defines one group per band, and its contact points are already whole numbers, so the ceiling does not change a band total. The contest total is the sum of those band scores. WIA defines no groups, keeps fractional contact points, and ceilings only the one total for the whole log.
+4. Each score group's claimed score is the ceiling of that group's point sum (`evaluate`, after `sum_points`). NZART defines one group per band, and its contact points are already whole numbers, so the ceiling does not change a band total. The contest total is the sum of those band scores. The WIA VHF-UHF Field Day defines no groups, keeps fractional contact points, and ceilings only the one total for the whole log. Ross Hull's contact points are whole numbers. Its claimed score is the best N UTC days rather than every day in the log, as described below.
 
 ## NZART VHF DX Weekend, Field Day, and Low Band
 
@@ -118,3 +118,26 @@ points = effective_km × 2.7
 ```
 
 That product is about 1890.4 and is stored on the contact as calculated. The claimed score ceilings only the sum for the whole log.
+
+## WIA Ross Hull Memorial Contest
+
+[`wia-rosshull.toml`](../src-tauri/contests/wia-rosshull.toml) also measures between 6-character sub-square centres (`max_locator_chars = 6`). It does not use the taper or a distance table. `step_km` is 100, so each contact scores one point for every started 100 km, then that count is multiplied by the band factor. The distance is snapped to the nearest metre before the step is taken, so a length that should land on a multiple of 100 km is not left just short of it by the haversine rounding.
+
+```text
+steps = floor(km / 100) + 1
+points = steps × band factor
+```
+
+A contact inside one sub-square is 0 km, which is still one step, so it scores the band factor. 99 km is one step. 100 km is two.
+
+| Band | Factor |
+| --- | ---: |
+| 6 m | 2 |
+| 2 m | 3 |
+| 70 cm | 5 |
+| 23 cm (1.2 GHz) | 8 |
+| 13 cm and above (2.3 GHz through 241 GHz) | 10 |
+
+There is no per-contact rounding, no mode factor and no scoring bonus. Phone, CW and digital are separate modes. RTTY (`RY`) is grouped with digital.
+
+The contest runs for all 31 days of January, and a station may be worked again once per band and mode on each UTC day. The log keeps every contact. The claimed score is not that whole-month sum. It is the best 7 UTC days, or the best 2, from the section chosen at setup. An all-mode entry (`MIXED`) picks those days separately for phone, for CW and for digital, then adds the three scores. A phone, CW or digital entry counts only that mode. Each row in the score panel is that mode's best days. Days with equal points are broken by taking the earlier day. With fewer than N days in the log, every day counts.

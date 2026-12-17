@@ -1034,6 +1034,12 @@ pub fn app_version() -> &'static str {
     VERSION
 }
 
+/// The Hamlib OpenVKCL will run: the bundled copy on Windows, otherwise `rigctld` on PATH.
+#[tauri::command]
+pub async fn hamlib_version(app: AppHandle) -> Option<String> {
+    hamlib::version(app.path().resource_dir().ok().as_deref()).await
+}
+
 fn scp_status_of(state: &AppState) -> ScpStatus {
     ScpStatus {
         count: state.scp.lock().unwrap().len(),

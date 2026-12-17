@@ -1,0 +1,62 @@
+# WIA Ross Hull Memorial VHF-UHF Contest (January marathon)
+# https://www.wia.org.au/members/contests/rosshull/
+# The log must start at 0000 UTC on 1 January so each block is one UTC day.
+id = "wia-rosshull"
+name = "WIA Ross Hull Memorial"
+cabrillo_name = "ROSS-HULL"
+rules_url = "https://www.wia.org.au/members/contests/rosshull/"
+duration_minutes = 44640
+default_start_utc = "00:00"
+bands = ["6m", "2m", "70cm", "1.2G", "2.3G", "3.4G", "5.7G", "10G", "24G", "47G", "75G", "122G", "134G", "241G"]
+modes = ["PH", "CW", "DG", "RY"]
+exchange = ["rst", "serial", "locator"]
+
+# RTTY counts as digital: one digital contact per station, band and UTC day.
+[mode_groups]
+RY = "DG"
+
+# One contact per station, per band, per mode (phone, CW, digital), per UTC day.
+[blocks]
+minutes = 1440
+
+[rework]
+kind = "block"
+per = ["band", "mode"]
+
+[scoring]
+formula = "sum_points"
+
+# 1 point per 100 km or part thereof (0–99 km is 1, 100–199 km is 2), times the
+# band factor. The claimed score is the best 7 or 2 UTC days, chosen separately
+# for each mode when the entry is all-mode. Every contact stays in the log.
+[scoring.best_blocks]
+category = "CATEGORY-TIME"
+default_count = 7
+per_mode = true
+mode_category = "CATEGORY-MODE"
+all_modes = "MIXED"
+counts = { "7-DAYS" = 7, "2-DAYS" = 2 }
+
+[scoring.points]
+kind = "distance"
+step_km = 100
+max_locator_chars = 6
+band_factor = { "6m" = 2, "2m" = 3, "70cm" = 5, "1.2G" = 8, "2.3G" = 10, "3.4G" = 10, "5.7G" = 10, "10G" = 10, "24G" = 10, "47G" = 10, "75G" = 10, "122G" = 10, "134G" = 10, "241G" = 10 }
+
+[[categories]]
+key = "CATEGORY-OPERATOR"
+label = "Operator"
+options = ["SINGLE-OP", "MULTI-OP", "CHECKLOG"]
+default = "SINGLE-OP"
+
+[[categories]]
+key = "CATEGORY-TIME"
+label = "Section (best UTC days; multi-op is a 7-day section)"
+options = ["7-DAYS", "2-DAYS"]
+default = "7-DAYS"
+
+[[categories]]
+key = "CATEGORY-MODE"
+label = "Mode (mixed adds each mode's own best days)"
+options = ["MIXED", "SSB", "CW", "DIGI"]
+default = "MIXED"

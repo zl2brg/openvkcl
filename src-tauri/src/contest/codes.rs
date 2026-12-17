@@ -9,9 +9,13 @@ use std::path::{Path, PathBuf};
 /// Codes and what they stand for, e.g. "BU4" -> "Bundaberg, Qld", from a file in the
 /// layout of the WIA's `Shire.db3` for VKCL.
 pub fn read(path: &Path) -> Result<BTreeMap<String, String>, String> {
-    let fail = |e: rusqlite::Error| format!("{} couldn't be read as a shire list: {e}", path.display());
-    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)
-        .map_err(fail)?;
+    let fail =
+        |e: rusqlite::Error| format!("{} couldn't be read as a shire list: {e}", path.display());
+    let db = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(fail)?;
     let mut stmt = db
         .prepare("SELECT shire_shireCode, shire_shireName, shire_stateName FROM shireTbl")
         .map_err(fail)?;
@@ -52,7 +56,10 @@ pub fn attach(def: &mut ContestDef, dirs: &[&Path]) {
     def.number_names.clear();
     def.number_list_error = None;
     let Some(path) = find(&list.file, dirs) else {
-        def.number_list_error = Some(format!("{} not found (download it under Lookups…)", list.file));
+        def.number_list_error = Some(format!(
+            "{} not found (download it under Lookups…)",
+            list.file
+        ));
         return;
     };
     match read(&path) {
@@ -149,7 +156,11 @@ pub mod tests {
         let good = std::fs::read(&src).unwrap();
         assert_eq!(install(&lists, "Shire.db3", &good), Ok(4));
         assert!(install(&lists, "Shire.db3", b"<html>Not found</html>").is_err());
-        assert_eq!(read(&lists.join("Shire.db3")).unwrap().len(), 4, "the old list is kept");
+        assert_eq!(
+            read(&lists.join("Shire.db3")).unwrap().len(),
+            4,
+            "the old list is kept"
+        );
         assert!(!lists.join("Shire.db3.new").exists());
     }
 

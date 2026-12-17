@@ -103,6 +103,7 @@
 
   // macOS blocks local network access until the app is allowed in Privacy & Security.
   const isMac = navigator.userAgent.includes("Mac");
+  const isWindows = navigator.userAgent.includes("Win");
 </script>
 
 <Modal title="Radio control" {onclose}>
@@ -175,8 +176,12 @@
           <input class="mono" bind:value={config.rigctld_args} placeholder="optional, e.g. --set-conf=civaddr=0xA2" />
         </label>
         <p class="hint">
-          OpenVKCL runs Hamlib's rigctld for you while connected. If the radio doesn't answer, set the baud rate to
-          match the radio's CAT or CI-V USB setting.
+          {#if isWindows}
+            The included Hamlib 4.7.2 is used for radio control, including microwave transverter frequencies.
+          {:else}
+            This computer's Hamlib is used for radio control. Microwave transverter frequencies need Hamlib 4.6.1 or later.
+          {/if}
+          If the radio doesn't answer, set the baud rate to match the radio's CAT or CI-V USB setting.
         </p>
       {/if}
     {:else if config.kind !== "none"}

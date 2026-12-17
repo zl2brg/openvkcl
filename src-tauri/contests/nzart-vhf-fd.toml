@@ -25,12 +25,15 @@ start_minute = 840
 minutes = 360
 
 # Each hour is a period; a station may be worked once per band per period.
+# Consecutive contacts with the same station on one band may not cross the hour
+# unless another station was worked on that band in between, or 5 minutes have passed.
 [blocks]
 minutes = 60
 
 [rework]
 kind = "block"
 per = ["band"]
+bridge_minutes = 5
 
 [scoring]
 formula = "sum_points"

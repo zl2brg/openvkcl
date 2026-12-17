@@ -14,6 +14,7 @@
     rows,
     contest,
     highlight = "",
+    band = "",
     range = $bindable({ from: "", to: "" }),
     onedit,
     ondelete,
@@ -23,6 +24,8 @@
     contest: ContestDef;
     /** Rows with this call are highlighted. */
     highlight?: string;
+    /** The band selected on the entry line. Empty when there is no entry line. */
+    band?: string;
     /** Dates to show the log between, in general logs. */
     range?: DateRange;
     onedit: (row: QsoRow) => void;
@@ -54,9 +57,12 @@
   });
 
   let search = $state("");
+  /** When on, the log lists only contacts on `band`. */
+  let thisBand = $state(false);
   let searchBox: HTMLInputElement;
   let query = $derived(search.trim().toUpperCase());
   let dated = $derived(general && !!(range.from || range.to));
+  let bandOnly = $derived(thisBand && !!band);
 
   /** A general log also finds countries and names, e.g. "japan". */
   function matches(r: QsoRow): boolean {
@@ -68,7 +74,7 @@
   let matching = $derived.by(() => {
     const inRange = dated ? rangeTest(range) : null;
     return newestFirst.filter(
-      ({ r }) => (!query || matches(r)) && (!inRange || inRange(r.time)),
+      ({ r }) => (!query || matches(r)) && (!inRange || inRange(r.time)) && (!bandOnly || r.band === band),
     );
   });
 
@@ -80,6 +86,8 @@
     range.from;
     range.to;
     sort;
+    bandOnly;
+    band;
     limit = PAGE;
   });
 
@@ -301,7 +309,13 @@
         <button class="clear" onclick={() => (range = { from: "", to: "" })} title="Show all dates">Clear dates</button>
       {/if}
     {/if}
-    {#if query || dated}
+    {#if band}
+      <label class="band" title="Show only contacts on {band}">
+        <input type="checkbox" bind:checked={thisBand} />
+        Current band ({band})
+      </label>
+    {/if}
+    {#if query || dated || bandOnly}
       <span class="count">{matching.length.toLocaleString()} of {rows.length.toLocaleString()}</span>
     {/if}
   </div>
@@ -379,9 +393,9 @@
           <tr>
             <td colspan={columns.length} class="empty">
               {#if query && rows.length}
-                No contacts match “{query}”{dated ? " between those dates" : ""}.
-              {:else if dated && rows.length}
-                No contacts between those dates.
+                No contacts match “{query}”{dated ? " between those dates" : ""}{bandOnly ? ` on ${band}` : ""}.
+              {:else if (dated || bandOnly) && rows.length}
+                No contacts{dated ? " between those dates" : ""}{bandOnly ? ` on ${band}` : ""}.
               {:else}
                 No contacts yet. Type a callsign above and press Enter.
               {/if}
@@ -423,9 +437,22 @@
     align-items: center;
     gap: 8px;
   }
-  .search input {
+  .search input[type="search"],
+  .search input[type="date"] {
     width: 14em;
+  }
+  .search input[type="search"] {
     text-transform: uppercase;
+  }
+  .band {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+  .band input {
+    width: auto;
   }
   .search input::placeholder {
     text-transform: none;

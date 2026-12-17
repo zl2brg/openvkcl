@@ -3,6 +3,57 @@
 All notable changes to OpenVKCL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.8.0] - 2026-12-17
+
+### Added
+
+- **WIA Ross Hull Memorial Contest.** One contact per station, band and mode
+  counts on each UTC day. Each contact scores one point per 100 km or part
+  thereof, times the band factor (6 m ×2, 2 m ×3, 70 cm ×5, 23 cm ×8, 13 cm
+  and up ×10). The claimed score is the best seven UTC days, or the best two;
+  an all-mode entry adds each mode's own best days. Start the log at 0000 UTC
+  on 1 January so those days fall on UTC midnights. The log keeps every contact.
+- The contact time on the entry line, taken from the PC clock. Tick **Edit**
+  to type a time; with it off, the callsign stays the first field. A time more
+  than a minute ahead is marked as in the future. Click the time, or the
+  Time (local) / Time (UTC) label, to switch the display. The clock in the
+  top bar shows the same time and does not switch it. While the field follows
+  the clock it is shown slightly smaller and in the muted colour.
+- **Current band** above the log, to list only contacts on the band selected
+  on the entry line.
+- Click a field in the log to change just that value. Enter or clicking away
+  saves it; Esc puts the old value back. In a contest, Sent and Rcvd are
+  separate pieces: the report, the number, the exchange and the locator. An
+  empty piece shows as a dot. Band and mode offer the contest's choices, and
+  the time editor uses `YYYY-MM-DD HH:MM`. The row number, country, again
+  timer, distance, points and status stay as they are. Double-click a contact,
+  or right-click and choose Edit, for the whole contact.
+- The edit dialog can be dragged by its title bar.
+- **About** shows the Hamlib version OpenVKCL will run. The Windows installer
+  includes Hamlib 4.7.2. Linux and macOS use the Hamlib installed on that
+  computer. Microwave transverter frequencies need Hamlib 4.6.1 or later.
+
+### Changed
+
+- NZART VHF contests. A station may be worked once per band in each hour. A
+  repeat that crosses the hour is a dupe unless another station was logged on
+  that band in between, or at least five minutes have passed. The ⏱ again
+  timer runs past the hour for those five minutes, and drops back to the hour
+  once another station is logged on the band.
+- In a contest the entry row is call, RST sent, the exchange being sent, RST
+  received, then the number received. Space and Tab go from the call to RST
+  sent, then RST received, then the serial, number and locator.
+- Opening a radio through Hamlib holds DTR and RTS low, so a radio that treats
+  either line as PTT stays in receive.
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- [@zl2brg](https://github.com/zl2brg) — Ross Hull, the entry-line time, the NZART
+  VHF five-minute gap, editing a field in the log, the current-band filter,
+  and the Hamlib version
+
 ## [0.7.0] - 2026-11-29
 
 ### Added

@@ -1,7 +1,6 @@
 # OpenVKCL
 
-<img width="1410" height="986" alt="image" src="https://github.com/user-attachments/assets/ef4f4795-cfcf-49ec-9b64-44bb9637d1d1" />
-
+<img width="1652" height="1035" alt="image" src="https://github.com/user-attachments/assets/30756d47-8fe2-4600-b51c-2300a0f5a53e" />
 
 A cross-platform (Windows, Linux, macOS) contest logger for Australian and New
 Zealand contests, in the spirit of VKCL by Mike VK3AVV (SK).

@@ -348,6 +348,13 @@
     return `${r.country} (DXCC ${r.dxcc})${zones ? ` · ${zones}` : ""}`;
   }
 
+  // Below this window width the Comment column is left out, and Name takes the spare room.
+  // Country, Name and Comment each have a width. Without one they shared the spare room
+  // three ways, which pushed Sent and Rcvd into the middle of the row.
+  const WIDE = 1250;
+  let windowWidth = $state(WIDE);
+  let showComment = $derived(windowWidth >= WIDE);
+
   let timeLabel = $derived(zoneLabel() === "UTC" ? "UTC" : "Local");
   let generalColumns = $derived<Column[]>([
     { key: "n", label: "#", num: true, width: "4.2rem", value: (_, n) => n },
@@ -355,11 +362,11 @@
     { key: "band", label: "Band", width: "4.4rem", value: (r) => bandIndex(r.band) },
     { key: "mode", label: "Mode", width: "4.6rem", value: (r) => text(r.mode) },
     { key: "call", label: "Call", width: "7rem", value: (r) => text(r.call) },
-    { key: "country", label: "Country", value: (r) => text(r.country ?? "") },
+    { key: "country", label: "Country", width: "14rem", value: (r) => text(r.country ?? "") },
     { key: "sent", label: "Sent", width: "4.4rem", value: (r) => text(r.sent_rst) },
     { key: "rcvd", label: "Rcvd", width: "4.4rem", value: (r) => text(r.rcvd_rst) },
-    { key: "name", label: "Name", value: (r) => text(r.name) },
-    { key: "comment", label: "Comment", optional: true, value: (r) => text(r.comment) },
+    { key: "name", label: "Name", width: showComment ? "12rem" : undefined, value: (r) => text(r.name) },
+    { key: "comment", label: "Comment", optional: true, width: "22rem", value: (r) => text(r.comment) },
   ]);
 
   let contestColumns = $derived<Column[]>([
@@ -376,10 +383,6 @@
     { key: "pts", label: "Pts", num: true, value: (r) => r.points },
     { key: "status", label: "Status", value: (r) => text(status(r).text) },
   ]);
-  // Below this window width the Comment column is left out, so Country and Name keep room.
-  const WIDE = 1250;
-  let windowWidth = $state(WIDE);
-  let showComment = $derived(windowWidth >= WIDE);
   let columns = $derived(
     general ? generalColumns.filter((c) => !c.optional || showComment) : contestColumns,
   );
@@ -518,12 +521,11 @@
           aria-label={FIELD_LABEL[field]}
         />
       {/if}
-    {:else}
-      <button
+    {:else}<button
         type="button"
         class="token"
         class:empty={!shownValue(r, field)}
-        title="Change {FIELD_LABEL[field]}"
+        title={field === "comment" && r.comment ? r.comment : `Change ${FIELD_LABEL[field]}`}
         onclick={(e) => begin(e, r, field)}
       >{shownValue(r, field) || "·"}</button>
     {/if}
@@ -571,7 +573,7 @@
               <td class="mono">{@render bit(r, "sent_rst")}</td>
               <td class="mono">{@render bit(r, "rcvd_rst")}</td>
               <td>{@render bit(r, "name")}</td>
-              {#if showComment}<td class="muted">{@render bit(r, "comment")}</td>{/if}
+              {#if showComment}<td class="muted note">{@render bit(r, "comment")}</td>{/if}
             {:else}
               <td class="mono">{@render bit(r, "time")}</td>
               <td>{@render bit(r, "band")}</td>
@@ -777,9 +779,26 @@
   .token {
     all: unset;
     appearance: none;
+    -webkit-appearance: none;
+    /* Stay on the text line. A block button, or one aligned to the middle,
+       sits in its own line box and the row becomes twice as high. */
+    display: inline;
+    margin: 0;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    font: inherit;
+    line-height: inherit;
+    white-space: nowrap;
     cursor: text;
     border-radius: 3px;
-    padding: 0 2px;
+  }
+  td.note .token {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
   }
   .token:hover,
   .token:focus-visible {
@@ -844,7 +863,10 @@
   .mult {
     color: var(--accent);
   }
-  .empty {
+  /* Only the "no contacts" cell. Empty fields use .token.empty, and must not
+     pick up this padding: that made every row with a blank name or comment
+     several times too tall. */
+  td.empty {
     text-align: center;
     color: var(--muted);
     padding: 24px;

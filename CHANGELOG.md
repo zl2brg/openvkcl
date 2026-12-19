@@ -3,6 +3,27 @@
 All notable changes to OpenVKCL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.8.1] - 2026-12-19
+
+### Fixed
+
+- A contact with an empty field, such as no name or no comment, made its row
+  in the log about three times too high.
+- In a general log on a wide window, Sent and Rcvd sat in the middle of the
+  row, far from the callsign. Country, Name and Comment now have set widths.
+
+### Changed
+
+- A comment too long for its column in a general log ends in `…`. Hover over
+  it to read the whole comment.
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- [@zl2brg](https://github.com/zl2brg) — the log row height and the general
+  log column widths
+
 ## [0.8.0] - 2026-12-17
 
 ### Added

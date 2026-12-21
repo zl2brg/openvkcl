@@ -3,7 +3,7 @@
 All notable changes to OpenVKCL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.9.0-rotator] - 2026-12-21
+## [0.9.1] - 2026-12-22
 
 ### Added
 
@@ -12,14 +12,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   room. **Map** on the toolbar reopens the window if it is closed, and the
   window remembers its place and size. **Point** turns to the locator on the
   entry line, **Go** takes a typed heading, **Stop** halts the rotor, and a
-  click on the map sets the heading from the station. Click a callsign in the log to turn to that
-  contact; the map marks it with a dot and shows its bearing and distance.
-  The map shows the current heading and the target.
+  click on the map sets the heading from the station. Click a callsign in
+  the log to turn to that contact; the map marks it with a dot and shows its
+  bearing and distance. The map shows the current heading and the target.
 - The rotator map is centred on the station anywhere in the world (an
   azimuthal equidistant map, so headings from the centre are true) and zooms
   from 50 km to the whole world with the mouse wheel, **+** and **−**, or the
   buttons under it. Australia and New Zealand have detailed coastlines and
   Australian state borders are drawn.
+- `scripts/pstrotator-emu.py`, a small PstRotator emulator for trying rotator
+  control without PstRotator or a rotor.
 
 ### Changed
 

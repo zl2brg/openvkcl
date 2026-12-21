@@ -87,8 +87,7 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
   computer. Microwave transverter frequencies need Hamlib 4.6.1 or later.
 - Optional PstRotator azimuth control, off by default: Point at the locator
   on the entry line, type a heading, or click a zoomable map centred on your
-  station. See
-  [Rotator control](#rotator-control).
+  station, in a window of its own. See [Rotator control](#rotator-control).
 - Super Check Partial: matching calls from MASTER.SCP and your log, plus N+1
   (one character different) suggestions, as you type. Download the latest
   MASTER.SCP from **Lookups…** or import your own file. MASTER.SCP and the
@@ -278,6 +277,9 @@ OpenVKCL talks to the radio through one of:
 Choose **Radio…** and connect. The connection is remembered and re-established
 when the app starts.
 
+On Linux, the packaged app appears under the **Hamradio** menu where that
+submenu exists (KDE with `extra-xdg-menus`), otherwise under Internet.
+
 ### Rotator control
 
 Azimuth-only control of [PstRotator](https://www.qsl.net/yo3dmu/) is off until
@@ -316,9 +318,6 @@ To try rotator control without PstRotator, run the emulator in the source
 tree, `python3 scripts/pstrotator-emu.py`, and connect **Rotator…** to
 `127.0.0.1` port 12000. It turns at 30° a second (`--speed` changes that)
 and prints each command it receives.
-
-On Linux, the packaged app appears under the **Hamradio** menu where that
-submenu exists (KDE with `extra-xdg-menus`), otherwise under Internet.
 
 ## Contest definitions
 

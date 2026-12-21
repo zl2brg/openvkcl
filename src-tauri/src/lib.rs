@@ -13,6 +13,7 @@ mod modes;
 mod multi;
 mod qrz;
 mod rig;
+mod rotator;
 mod scp;
 mod settings;
 mod store;
@@ -33,10 +34,14 @@ pub fn run() {
             for e in state.contest_errors.lock().unwrap().iter() {
                 eprintln!("contest definition error: {e}");
             }
-            let rig = state.settings.lock().unwrap().rig.clone();
+            let (rig, rotator) = {
+                let s = state.settings.lock().unwrap();
+                (s.rig.clone(), s.rotator.clone())
+            };
             app.manage(state);
             commands::watch_sharing(app.handle());
             app.state::<AppState>().rig.start(app.handle().clone(), rig);
+            app.state::<AppState>().rotator.start(app.handle().clone(), rotator);
             // Log in to QRZ.com now, so the first call typed only waits for its lookup.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -72,6 +77,15 @@ pub fn run() {
             commands::rig_connect,
             commands::rig_disconnect,
             commands::rig_status,
+            commands::rotator_connect,
+            commands::rotator_disconnect,
+            commands::rotator_status,
+            commands::rotator_set_azimuth,
+            commands::rotator_point_locator,
+            commands::rotator_point_ll,
+            commands::rotator_stop,
+            commands::locator_center,
+            commands::locator_in_nz,
             commands::rig_models,
             commands::flex_discover,
             commands::serial_ports,
@@ -107,6 +121,7 @@ pub fn run() {
                 let state = app.state::<AppState>();
                 state.multi.shutdown();
                 state.rig.shutdown();
+                state.rotator.stop(app);
             }
         });
 }

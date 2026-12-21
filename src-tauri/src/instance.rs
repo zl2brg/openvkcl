@@ -1,8 +1,9 @@
-//! Each running copy keeps its own radio settings. The first copy uses the
-//! app config directory. Another copy finds that lock held and takes the next
-//! free directory under `instances/`, with no name to type.
+//! Each running copy keeps its own radio and rotator settings. The first copy
+//! uses the app config directory. Another copy finds that lock held and takes
+//! the next free directory under `instances/`, with no name to type.
 
 use crate::rig::RigConfig;
+use crate::rotator::RotatorConfig;
 use crate::settings::Settings;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -91,7 +92,7 @@ fn process_gone(pid: i32) -> bool {
 }
 
 /// A new copy starts from the station details already entered, without the
-/// other copy's radio or its open log.
+/// other copy's radio, rotator, or its open log.
 fn seed_settings(shared: &Path, dir: &Path) {
     let dest = dir.join("settings.json");
     if dest.exists() {
@@ -99,6 +100,7 @@ fn seed_settings(shared: &Path, dir: &Path) {
     }
     let mut settings = Settings::load(&shared.join("settings.json"));
     settings.rig = RigConfig::default();
+    settings.rotator = RotatorConfig::default();
     settings.last_log = None;
     let _ = settings.save(&dest);
 }
@@ -119,6 +121,8 @@ mod tests {
         settings.station.callsign = "ZL2BRG".into();
         settings.rig.kind = RigKind::Hamlib;
         settings.rig.serial_port = "/dev/radio-a".into();
+        settings.rotator.enabled = true;
+        settings.rotator.port = 12010;
         settings.last_log = Some("field.ovkcl".into());
         settings.save(&dir.join("settings.json")).unwrap();
 
@@ -127,6 +131,8 @@ mod tests {
         let seeded = Settings::load(&second.files_dir.join("settings.json"));
         assert_eq!(seeded.station.callsign, "ZL2BRG");
         assert_eq!(seeded.rig.kind, RigKind::None);
+        assert!(!seeded.rotator.enabled);
+        assert_eq!(seeded.rotator.port, 12000);
         assert!(seeded.last_log.is_none());
 
         drop(second);

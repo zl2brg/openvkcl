@@ -85,6 +85,9 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
   network: band, mode and frequency follow the radio. The Windows installer
   includes Hamlib 4.7.2. Linux and macOS use the Hamlib installed on that
   computer. Microwave transverter frequencies need Hamlib 4.6.1 or later.
+- Optional PstRotator azimuth control, off by default: Point at the locator
+  on the entry line, type a heading, or click the New Zealand map. See
+  [Rotator control](#rotator-control).
 - Super Check Partial: matching calls from MASTER.SCP and your log, plus N+1
   (one character different) suggestions, as you type. Download the latest
   MASTER.SCP from **Lookups…** or import your own file. MASTER.SCP and the
@@ -273,6 +276,27 @@ OpenVKCL talks to the radio through one of:
 
 Choose **Radio…** and connect. The connection is remembered and re-established
 when the app starts.
+
+### Rotator control
+
+Azimuth-only control of [PstRotator](https://www.qsl.net/yo3dmu/) is off until
+you turn it on. In PstRotator, enable **UDP Control** (Setup) and leave the
+UDP port at 12000 unless you change it in OpenVKCL. OpenVKCL sends commands
+to that port and reads the antenna position from the next port (12001 by
+default).
+
+Choose **Rotator…**, tick **Control PstRotator**, and connect. The bottom of
+the right-hand column then shows the current heading, **Point**, a typed
+azimuth with **Go**, **Stop**, and a New Zealand map. **Point** turns to the
+locator on the entry line, or to the last locator from that station or
+QRZ.com if the locator field is empty. Click a callsign in the log to turn
+to that contact and mark it with a dot on the map. Click the map to turn to
+that bearing from your station locator. The solid needle is the current
+heading; the dashed needle is the target. If your locator is missing or
+outside New Zealand, the numeric controls and a compass needle still work.
+
+Each extra copy of OpenVKCL keeps its own rotator settings, the same way it
+keeps its own radio.
 
 On Linux, the packaged app appears under the **Hamradio** menu where that
 submenu exists (KDE with `extra-xdg-menus`), otherwise under Internet.

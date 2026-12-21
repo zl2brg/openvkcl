@@ -10,6 +10,7 @@ use crate::multi::{self, Bands, HostOps, Offer};
 use crate::qrz::{Qrz, QrzConfig, QrzInfo};
 use crate::rig::hamlib::{self, RigModel, SerialPort};
 use crate::rig::{Rig, RigConfig, RigKind, RigStatus, flex, tci};
+use crate::rotator::{Rotator, RotatorConfig, RotatorStatus};
 use crate::scp::{self, Scp, ScpMatches};
 use crate::settings::Settings;
 use crate::store::Store;
@@ -102,6 +103,7 @@ pub struct AppState {
     pub settings: Mutex<Settings>,
     pub settings_path: PathBuf,
     pub rig: Arc<Rig>,
+    pub rotator: Arc<Rotator>,
     pub scp: Mutex<Scp>,
     pub scp_path: PathBuf,
     pub cty: Arc<Mutex<Cty>>,
@@ -114,7 +116,7 @@ pub struct AppState {
 
 impl AppState {
     /// `config_dir` is shared by every copy (lookups and contest definitions).
-    /// `files_dir` belongs to this copy (settings, radio, and the client queue).
+    /// `files_dir` belongs to this copy (settings, radio, rotator, and the client queue).
     pub fn new(config_dir: &Path, files_dir: &Path) -> Self {
         let contest_dir = config_dir.join("contests");
         let (defs, errors) = contest::load_with_lists(Some(&contest_dir), Some(config_dir));
@@ -130,6 +132,7 @@ impl AppState {
             settings: Mutex::new(Settings::load(&settings_path)),
             settings_path,
             rig: Arc::new(Rig::default()),
+            rotator: Arc::new(Rotator::default()),
             scp: Mutex::new(Scp::load(&scp_path)),
             scp_path,
             cty: Arc::new(Mutex::new(Cty::load(&cty_path))),
@@ -1011,6 +1014,93 @@ pub fn rig_disconnect(app: AppHandle, state: State<AppState>) {
 #[tauri::command]
 pub fn rig_status(state: State<AppState>) -> RigStatus {
     state.rig.status()
+}
+
+fn station_locator(state: &AppState) -> String {
+    let from_log = state
+        .log
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|l| l.setup.station.locator.clone())
+        .unwrap_or_default();
+    if geo::is_valid(&from_log) {
+        from_log
+    } else {
+        state.settings.lock().unwrap().station.locator.clone()
+    }
+}
+
+#[tauri::command]
+pub fn rotator_connect(app: AppHandle, state: State<AppState>, config: RotatorConfig) -> CmdResult<()> {
+    {
+        let mut s = state.settings.lock().unwrap();
+        s.rotator = config.clone();
+        s.save(&state.settings_path)?;
+    }
+    state.rotator.start(app, config);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn rotator_disconnect(app: AppHandle, state: State<AppState>) {
+    state.rotator.disconnect(&app);
+}
+
+#[tauri::command]
+pub fn rotator_status(state: State<AppState>) -> RotatorStatus {
+    state.rotator.status()
+}
+
+#[tauri::command]
+pub fn rotator_set_azimuth(state: State<AppState>, azimuth: f64) -> CmdResult<()> {
+    if !azimuth.is_finite() {
+        return Err("Enter an azimuth from 0 to 360.".into());
+    }
+    state.rotator.set_azimuth(azimuth)
+}
+
+#[tauri::command]
+pub fn rotator_point_locator(state: State<AppState>, locator: String) -> CmdResult<f64> {
+    let from = station_locator(&state);
+    let az = geo::bearing_deg(&from, &locator).ok_or_else(|| {
+        if !geo::is_valid(&from) {
+            "Set your station locator in Setup.".to_string()
+        } else {
+            "Enter a locator to point at.".to_string()
+        }
+    })?;
+    state.rotator.set_azimuth(az)?;
+    Ok(az)
+}
+
+#[tauri::command]
+pub fn rotator_point_ll(state: State<AppState>, lat: f64, lon: f64) -> CmdResult<f64> {
+    let from = station_locator(&state);
+    let (lat1, lon1) = geo::center(&from).ok_or("Set your station locator in Setup.")?;
+    if !lat.is_finite() || !lon.is_finite() {
+        return Err("That map position is not valid.".into());
+    }
+    let az = geo::bearing_ll(lat1, lon1, lat, lon);
+    state.rotator.set_azimuth(az)?;
+    Ok(az)
+}
+
+#[tauri::command]
+pub fn rotator_stop(state: State<AppState>) -> CmdResult<()> {
+    state.rotator.stop_rotor()
+}
+
+/// Latitude and longitude of a locator's centre, for the rotator map.
+#[tauri::command]
+pub fn locator_center(locator: String) -> Option<(f64, f64)> {
+    geo::center(&locator)
+}
+
+/// Whether a locator sits on the New Zealand rotator map.
+#[tauri::command]
+pub fn locator_in_nz(locator: String) -> bool {
+    geo::in_nz(&locator)
 }
 
 #[tauri::command]

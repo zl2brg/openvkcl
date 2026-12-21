@@ -3,6 +3,17 @@
 All notable changes to OpenVKCL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.9.0-rotator] - 2026-12-21
+
+### Added
+
+- Optional PstRotator azimuth control, off by default. **Rotator…** connects
+  over UDP. **Point** turns to the locator on the entry line, **Go** takes a
+  typed heading, **Stop** halts the rotor, and a click on the New Zealand map
+  sets the heading from the station. Click a callsign in the log to turn to
+  that contact; the map marks it with a dot. The map shows the current
+  heading and the target.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added

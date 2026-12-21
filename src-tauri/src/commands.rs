@@ -22,7 +22,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager, State};
 
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The version an operator reads. Cargo and Tauri need a semver package
+/// version, so the package is `0.9.0+rotator` and this text uses an underscore.
+pub fn version_text() -> String {
+    "v0.9.0_rotator".to_string()
+}
 
 type CmdResult<T> = Result<T, String>;
 
@@ -882,12 +886,12 @@ fn export_body(log: &OpenLog, cty: &Cty, kind: &str, from: Option<DateTime<Utc>>
                 return Err("General logs have no contest entry to export".into());
             }
             let eval = engine::evaluate(&log.def, &log.setup, &log.qsos);
-            Ok(json!({"text": cabrillo::render(&log.def, &log.setup, &log.qsos, &eval.score, VERSION), "count": log.qsos.len()}))
+            Ok(json!({"text": cabrillo::render(&log.def, &log.setup, &log.qsos, &eval.score, &version_text()), "count": log.qsos.len()}))
         }
         "adif" => {
             let qsos: Vec<Qso> = log.qsos.iter().filter(|q| in_range(q.time, from, to)).cloned().collect();
             let count = qsos.len();
-            Ok(json!({"text": adif::render(&log.def, &log.setup, &qsos, cty, VERSION), "count": count}))
+            Ok(json!({"text": adif::render(&log.def, &log.setup, &qsos, cty, &version_text()), "count": count}))
         }
         "scoresheet" => {
             if log.def.general {
@@ -1120,8 +1124,8 @@ pub async fn serial_ports() -> Vec<SerialPort> {
 }
 
 #[tauri::command]
-pub fn app_version() -> &'static str {
-    VERSION
+pub fn app_version() -> String {
+    version_text()
 }
 
 /// The Hamlib OpenVKCL will run: the bundled copy on Windows, otherwise `rigctld` on PATH.
@@ -1253,7 +1257,7 @@ pub fn cty_import(state: State<AppState>, path: String) -> CmdResult<CtyStatus> 
 }
 
 pub fn qrz_agent() -> String {
-    format!("OpenVKCL/{VERSION}")
+    format!("OpenVKCL/{}", version_text())
 }
 
 /// Log in with `config` (which may not be saved yet) to check it works.
@@ -1532,6 +1536,11 @@ mod tests {
     use super::*;
     use crate::model::Station;
     use chrono::TimeZone;
+
+    #[test]
+    fn version_text_is_the_rotator_label() {
+        assert_eq!(version_text(), "v0.9.0_rotator");
+    }
 
     const CTY: &str = "JA,Japan,339,AS,25,45,36.40,-138.38,-9.0,JA;\nK,United States,291,NA,5,8,37.60,91.87,5.0,K W;\n";
 

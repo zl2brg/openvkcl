@@ -3,7 +3,7 @@
 All notable changes to OpenVKCL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.9.0-rotator] - 2026-12-21
+## [0.9.0_rotator] - 2026-12-21
 
 ### Added
 

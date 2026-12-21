@@ -55,7 +55,9 @@ jobs:
         run: |
           node -e '
             const fs = require("fs");
-            const v = process.env.VERSION.replace(/^v/, "");
+            // A tag such as v0.9.0_rotator cannot be a package version: Cargo
+            // and Tauri require semver, and RPM rejects '-'. Store 0.9.0+rotator.
+            const v = process.env.VERSION.replace(/^v/, "").replace(/^(\d+\.\d+\.\d+)_/, "$1+");
             for (const f of ["package.json", "src-tauri/tauri.conf.json"]) {
               const j = JSON.parse(fs.readFileSync(f, "utf8"));
               j.version = v;

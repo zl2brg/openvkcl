@@ -16,6 +16,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The date and time on the entry line are smaller than the callsign and
   exchange fields.
 
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- [@zl2brg](https://github.com/zl2brg) — VKCL entry field selection and the
+  smaller entry-line date and time
+
 ## [0.8.1] - 2026-12-19
 
 ### Fixed

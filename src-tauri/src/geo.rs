@@ -105,12 +105,6 @@ pub fn bearing_deg(from: &str, to: &str) -> Option<f64> {
     let (lat2, lon2) = center(to)?;
     Some(bearing_ll(lat1, lon1, lat2, lon2))
 }
-
-/// Whether a locator's centre lies on or near New Zealand, for the rotator map.
-pub fn in_nz(locator: &str) -> bool {
-    center(locator).is_some_and(|(lat, lon)| (-48.0..=-34.0).contains(&lat) && (165.5..=179.5).contains(&lon))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,8 +159,5 @@ mod tests {
         let north = bearing_deg("RE78", "RF73").unwrap();
         assert!(north < 30.0 || north > 330.0, "{north}");
         assert!(bearing_deg("RF73", "nope").is_none());
-        assert!(in_nz("RF73"));
-        assert!(in_nz("RE78ir"));
-        assert!(!in_nz("QF22le"));
     }
 }

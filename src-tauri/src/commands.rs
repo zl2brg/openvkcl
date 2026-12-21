@@ -14,7 +14,7 @@ use crate::rotator::{Rotator, RotatorConfig, RotatorStatus};
 use crate::scp::{self, Scp, ScpMatches};
 use crate::settings::Settings;
 use crate::store::Store;
-use crate::{callsign, geo, modes};
+use crate::{callsign, geo, modes, rotator_window};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -104,6 +104,7 @@ pub struct AppState {
     pub settings_path: PathBuf,
     pub rig: Arc<Rig>,
     pub rotator: Arc<Rotator>,
+    pub rotator_place: rotator_window::Placement,
     pub scp: Mutex<Scp>,
     pub scp_path: PathBuf,
     pub cty: Arc<Mutex<Cty>>,
@@ -133,6 +134,7 @@ impl AppState {
             settings_path,
             rig: Arc::new(Rig::default()),
             rotator: Arc::new(Rotator::default()),
+            rotator_place: rotator_window::Placement::load(files_dir),
             scp: Mutex::new(Scp::load(&scp_path)),
             scp_path,
             cty: Arc::new(Mutex::new(Cty::load(&cty_path))),
@@ -1075,20 +1077,19 @@ pub fn rotator_point_locator(state: State<AppState>, locator: String) -> CmdResu
 }
 
 #[tauri::command]
-pub fn rotator_point_ll(state: State<AppState>, lat: f64, lon: f64) -> CmdResult<f64> {
-    let from = station_locator(&state);
-    let (lat1, lon1) = geo::center(&from).ok_or("Set your station locator in Setup.")?;
-    if !lat.is_finite() || !lon.is_finite() {
-        return Err("That map position is not valid.".into());
-    }
-    let az = geo::bearing_ll(lat1, lon1, lat, lon);
-    state.rotator.set_azimuth(az)?;
-    Ok(az)
+pub fn rotator_stop(state: State<AppState>) -> CmdResult<()> {
+    state.rotator.stop_rotor()
+}
+
+/// Async so that, on Windows, the new window is not built on the thread that runs it.
+#[tauri::command]
+pub async fn rotator_window_open(app: AppHandle, focus: bool) -> CmdResult<()> {
+    rotator_window::open(&app, focus)
 }
 
 #[tauri::command]
-pub fn rotator_stop(state: State<AppState>) -> CmdResult<()> {
-    state.rotator.stop_rotor()
+pub async fn rotator_window_close(app: AppHandle) {
+    rotator_window::close(&app);
 }
 
 /// Latitude and longitude of a locator's centre, for the rotator map.
@@ -1096,13 +1097,6 @@ pub fn rotator_stop(state: State<AppState>) -> CmdResult<()> {
 pub fn locator_center(locator: String) -> Option<(f64, f64)> {
     geo::center(&locator)
 }
-
-/// Whether a locator sits on the New Zealand rotator map.
-#[tauri::command]
-pub fn locator_in_nz(locator: String) -> bool {
-    geo::in_nz(&locator)
-}
-
 #[tauri::command]
 pub async fn rig_models(app: AppHandle) -> CmdResult<Vec<RigModel>> {
     hamlib::models(app.path().resource_dir().ok().as_deref()).await

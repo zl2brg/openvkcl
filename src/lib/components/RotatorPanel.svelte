@@ -1,12 +1,13 @@
 <script lang="ts">
   import { api, errorText, type RotatorStatus } from "$lib/api";
+  import worldmap from "$lib/worldmap.json";
 
   let {
     status,
     stationLocator,
     remoteLocator = "",
     remoteCall = "",
-    getTargetLocator,
+    onpoint,
     onerror,
   }: {
     status: RotatorStatus;
@@ -14,121 +15,92 @@
     /** Locator of the contact clicked in the log. */
     remoteLocator?: string;
     remoteCall?: string;
-    getTargetLocator: () => string;
+    /** Turn to the locator on the entry line. */
+    onpoint: () => void;
     onerror: (message: string) => void;
   } = $props();
 
-  const W = 200;
-  const H = 260;
-  const LON0 = 165.5;
-  const LON1 = 179.5;
-  const LAT0 = -34;
-  const LAT1 = -48;
+  const W = 240;
+  const HALF = W / 2;
+  const EARTH_KM = 6371;
+  const RAD = Math.PI / 180;
+  /** Distance from the station to the edge of the map, at each zoom step. */
+  const RANGES_KM = [50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000, 20000];
+  const RANGE_KEY = "openvkcl.rotator.range";
+  /** Near the antipode the projection spreads one point around the whole rim, so land beyond this is pulled in to it. */
+  const MAX_C = 178 * RAD;
 
-  /** Simplified North Island, South Island and Stewart Island coastlines. */
-  const LAND: [number, number][][] = [
-    [
-      [172.68, -34.43],
-      [173.05, -34.42],
-      [173.55, -34.92],
-      [174.05, -35.25],
-      [174.35, -35.75],
-      [174.85, -36.25],
-      [175.25, -36.55],
-      [175.55, -36.9],
-      [175.9, -36.75],
-      [175.55, -37.1],
-      [176.0, -37.25],
-      [176.35, -37.7],
-      [177.1, -37.55],
-      [178.05, -37.55],
-      [178.55, -37.7],
-      [178.3, -38.25],
-      [178.0, -38.75],
-      [177.9, -39.15],
-      [177.05, -39.25],
-      [176.9, -39.55],
-      [177.05, -39.95],
-      [176.9, -40.25],
-      [176.25, -40.55],
-      [175.9, -41.15],
-      [175.2, -41.62],
-      [174.8, -41.35],
-      [174.7, -41.05],
-      [174.9, -40.7],
-      [175.05, -40.2],
-      [174.8, -39.9],
-      [174.05, -39.35],
-      [173.8, -39.05],
-      [173.75, -39.28],
-      [174.05, -39.1],
-      [174.85, -39.05],
-      [174.7, -38.7],
-      [174.85, -38.2],
-      [174.7, -37.8],
-      [174.85, -37.2],
-      [174.5, -36.8],
-      [174.2, -36.4],
-      [173.8, -35.9],
-      [173.2, -35.2],
-      [172.7, -34.7],
-    ],
-    [
-      [172.68, -40.52],
-      [173.05, -40.95],
-      [173.75, -41.1],
-      [174.05, -41.3],
-      [174.28, -41.85],
-      [173.95, -42.25],
-      [173.3, -42.55],
-      [173.25, -43.05],
-      [172.75, -43.6],
-      [173.05, -43.95],
-      [172.7, -44.4],
-      [171.25, -44.95],
-      [170.55, -45.85],
-      [170.05, -46.45],
-      [169.25, -46.62],
-      [168.35, -46.62],
-      [167.7, -46.2],
-      [166.7, -46.15],
-      [166.45, -45.8],
-      [166.85, -45.2],
-      [167.25, -44.7],
-      [168.05, -44.2],
-      [168.55, -43.8],
-      [169.25, -43.5],
-      [170.25, -43.0],
-      [171.25, -42.5],
-      [171.85, -41.8],
-      [172.35, -41.3],
-      [172.7, -40.7],
-    ],
-    [
-      [167.85, -46.7],
-      [168.2, -46.7],
-      [168.25, -47.15],
-      [167.9, -47.28],
-      [167.55, -47.05],
-      [167.6, -46.75],
-    ],
-  ];
+  type Vec = [number, number, number];
+  type Shape = { pts: number[]; centre: Vec; cap: number };
+
+  function unit(lat: number, lon: number): Vec {
+    const p = lat * RAD;
+    const l = lon * RAD;
+    return [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)];
+  }
+
+  function angle(a: Vec, b: Vec): number {
+    return Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+  }
+
+  /** A coastline or border with the smallest cap around it, to skip shapes well off the map. */
+  function shape(pts: number[]): Shape {
+    const vs: Vec[] = [];
+    const sum: Vec = [0, 0, 0];
+    for (let i = 0; i < pts.length; i += 2) {
+      const v = unit(pts[i + 1], pts[i]);
+      vs.push(v);
+      sum[0] += v[0];
+      sum[1] += v[1];
+      sum[2] += v[2];
+    }
+    const n = Math.hypot(...sum) || 1;
+    const centre: Vec = [sum[0] / n, sum[1] / n, sum[2] / n];
+    return { pts, centre, cap: Math.max(...vs.map((v) => angle(centre, v))) };
+  }
+
+  const LAND = worldmap.land.map(shape);
+  const BORDERS = worldmap.borders.map(shape);
+
+  function savedRange(): number {
+    try {
+      const r = Number(localStorage.getItem(RANGE_KEY));
+      return RANGES_KM.includes(r) ? r : 1000;
+    } catch {
+      return 1000;
+    }
+  }
+  let rangeKm = $state(savedRange());
+  $effect(() => {
+    try {
+      localStorage.setItem(RANGE_KEY, String(rangeKm));
+    } catch {
+      // Not stored: the zoom lasts until the app closes.
+    }
+  });
+
+  function zoom(step: number) {
+    const i = RANGES_KM.indexOf(rangeKm) + step;
+    rangeKm = RANGES_KM[Math.max(0, Math.min(RANGES_KM.length - 1, i))];
+  }
 
   let typed = $state("");
   let station = $state<[number, number] | null>(null);
-  let onMap = $state(false);
+  let stationBad = $state(false);
   let remote = $state<[number, number] | null>(null);
+  let hover = $state<{ az: number; km: number } | null>(null);
   let mapEl: SVGSVGElement | undefined = $state();
+  let wrapEl: HTMLDivElement | undefined = $state();
 
   $effect(() => {
     const loc = stationLocator;
     station = null;
-    onMap = false;
+    stationBad = false;
     if (!loc.trim()) return;
-    Promise.all([api.locatorCenter(loc), api.locatorInNz(loc)]).then(([c, nz]) => {
+    api.locatorCenter(loc).then((c) => {
       if (loc !== stationLocator) return;
       station = c;
-      onMap = !!c && nz;
+      stationBad = !c;
     });
   });
 
@@ -141,40 +113,95 @@
     });
   });
 
-  function xy(lat: number, lon: number): [number, number] {
-    return [((lon - LON0) / (LON1 - LON0)) * W, ((LAT0 - lat) / (LAT0 - LAT1)) * H];
+  /** Great-circle bearing (degrees) and distance (km) from the station. */
+  function bearingKm(from: [number, number], to: [number, number]): { az: number; km: number } {
+    const [p1, p2] = [from[0] * RAD, to[0] * RAD];
+    const dl = (to[1] - from[1]) * RAD;
+    const y = Math.sin(dl) * Math.cos(p2);
+    const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+    const az = (Math.atan2(y, x) / RAD + 360) % 360;
+    return { az, km: angle(unit(...from), unit(...to)) * EARTH_KM };
   }
 
-  function pathOf(ring: [number, number][]): string {
-    return ring
-      .map(([lon, lat], i) => {
-        const [x, y] = xy(lat, lon);
-        return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
-      })
-      .join(" ") + " Z";
+  let remoteInfo = $derived(station && remote ? bearingKm(station, remote) : null);
+
+  // A newly clicked contact beyond the edge zooms the map out to show it.
+  let fitted = "";
+  $effect(() => {
+    if (!remoteInfo || remoteLocator === fitted) return;
+    fitted = remoteLocator;
+    const need = remoteInfo.km / 0.9;
+    if (need > rangeKm) rangeKm = RANGES_KM.find((r) => r >= need) ?? RANGES_KM[RANGES_KM.length - 1];
+  });
+
+  /** Azimuthal equidistant projection centred on the station, so headings from the centre are true. */
+  function projector(lat0: number, lon0: number, km: number): (lat: number, lon: number) => [number, number] {
+    const s0 = Math.sin(lat0 * RAD);
+    const c0 = Math.cos(lat0 * RAD);
+    const scale = (EARTH_KM / km) * HALF;
+    return (lat, lon) => {
+      const p = lat * RAD;
+      const dl = (lon - lon0) * RAD;
+      const sp = Math.sin(p);
+      const cp = Math.cos(p);
+      const cdl = Math.cos(dl);
+      const c = Math.acos(Math.max(-1, Math.min(1, s0 * sp + c0 * cp * cdl)));
+      const ex = cp * Math.sin(dl);
+      const ey = c0 * sp - s0 * cp * cdl;
+      const len = Math.hypot(ex, ey);
+      const r = Math.min(c, MAX_C) * scale;
+      if (len < 1e-12) return c < 1 ? [HALF, HALF] : [HALF, HALF - r];
+      return [HALF + (ex / len) * r, HALF - (ey / len) * r];
+    };
   }
 
-  let origin = $derived(onMap && station ? xy(station[0], station[1]) : ([W / 2, H / 2] as [number, number]));
-  let remoteOnMap = $derived(
-    !!remote && remote[0] >= LAT1 && remote[0] <= LAT0 && remote[1] >= LON0 && remote[1] <= LON1,
-  );
-  let remoteXy = $derived(remoteOnMap && remote ? xy(remote[0], remote[1]) : null);
+  let project = $derived(station ? projector(station[0], station[1], rangeKm) : null);
+
+  /** Whether a point lies inside a ring, treating longitude and latitude as flat coordinates. */
+  function inside(pts: number[], lat: number, lon: number): boolean {
+    let isIn = false;
+    for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+      const [x1, y1, x2, y2] = [pts[i], pts[i + 1], pts[j], pts[j + 1]];
+      if (y1 > lat !== y2 > lat && lon < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) isIn = !isIn;
+    }
+    return isIn;
+  }
+
+  function pathOf(shapes: Shape[], close: boolean): string {
+    if (!station || !project) return "";
+    const here = unit(station[0], station[1]);
+    const view = (rangeKm / EARTH_KM) * Math.SQRT2;
+    const antiLat = -station[0];
+    const antiLon = station[1] > 0 ? station[1] - 180 : station[1] + 180;
+    const rim = MAX_C * (EARTH_KM / rangeKm) * HALF;
+    let d = "";
+    for (const s of shapes) {
+      if (angle(here, s.centre) - s.cap > view) continue;
+      for (let i = 0; i < s.pts.length; i += 2) {
+        const [x, y] = project(s.pts[i + 1], s.pts[i]);
+        d += `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+      }
+      if (!close) continue;
+      d += "Z";
+      // Land around the antipode projects inside out: its outline circles the station and
+      // the land lies between it and the rim, so the rim is added and filled even-odd.
+      if (inside(s.pts, antiLat, antiLon)) {
+        d += `M${HALF - rim} ${HALF}a${rim} ${rim} 0 1 0 ${2 * rim} 0a${rim} ${rim} 0 1 0 ${-2 * rim} 0Z`;
+      }
+    }
+    return d;
+  }
+
+  let landPath = $derived(pathOf(LAND, true));
+  let borderPath = $derived(pathOf(BORDERS, false));
+  let remoteXy = $derived(project && remote ? project(remote[0], remote[1]) : null);
 
   function azText(az: number | null): string {
     return az == null ? "—" : `${az.toFixed(0)}°`;
   }
 
-  async function point() {
-    const loc = getTargetLocator().trim();
-    if (!loc) {
-      onerror("Enter a locator, or wait for a last-known or QRZ.com grid.");
-      return;
-    }
-    try {
-      await api.rotatorPointLocator(loc);
-    } catch (e) {
-      onerror(errorText(e));
-    }
+  function kmText(km: number): string {
+    return km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km).toLocaleString()} km`;
   }
 
   async function go() {
@@ -198,30 +225,56 @@
     }
   }
 
+  /** Heading and distance from the station to a point under the mouse. */
+  function aim(e: MouseEvent): { az: number; km: number } | null {
+    const m = mapEl?.getScreenCTM();
+    if (!m) return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    const dx = p.x - HALF;
+    const dy = HALF - p.y;
+    return { az: (Math.atan2(dx, dy) / RAD + 360) % 360, km: (Math.hypot(dx, dy) / HALF) * rangeKm };
+  }
+
   async function clickMap(e: MouseEvent) {
-    if (!mapEl) return;
-    const box = mapEl.getBoundingClientRect();
-    const x = ((e.clientX - box.left) / box.width) * W;
-    const y = ((e.clientY - box.top) / box.height) * H;
-    const lon = LON0 + (x / W) * (LON1 - LON0);
-    const lat = LAT0 - (y / H) * (LAT0 - LAT1);
+    const a = aim(e);
+    if (!a) return;
     try {
-      await api.rotatorPointLl(lat, lon);
+      await api.rotatorSetAzimuth(Math.round(a.az));
     } catch (err) {
       onerror(errorText(err));
     }
   }
 
+  let wheel = 0;
+  $effect(() => {
+    const el = wrapEl;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!station) return;
+      e.preventDefault();
+      wheel += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      if (Math.abs(wheel) < 50) return;
+      zoom(wheel > 0 ? 1 : -1);
+      wheel = 0;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  });
+
+  function keyMap(e: KeyboardEvent) {
+    if (e.key === "Enter" || e.key === " ") e.preventDefault();
+    else if (station && (e.key === "+" || e.key === "=")) zoom(-1);
+    else if (station && (e.key === "-" || e.key === "_")) zoom(1);
+  }
+
   function needle(az: number | null, len: number): string {
     if (az == null) return "";
-    const rad = ((az - 90) * Math.PI) / 180;
-    const [x, y] = origin;
-    return `M${x} ${y} L${x + Math.cos(rad) * len} ${y + Math.sin(rad) * len}`;
+    const rad = (az - 90) * RAD;
+    return `M${HALF} ${HALF} L${HALF + Math.cos(rad) * len} ${HALF + Math.sin(rad) * len}`;
   }
 </script>
 
 <section class="rotator">
-  <h3>Rotator</h3>
   <p class="readout">
     <span class="mono">{azText(status.azimuth)}</span>
     {#if status.target != null}
@@ -238,7 +291,7 @@
     {/if}
   </p>
   <div class="controls">
-    <button onclick={point} disabled={!status.connected} title="Turn to the locator on the entry line">Point</button>
+    <button onclick={onpoint} disabled={!status.connected} title="Turn to the locator on the entry line">Point</button>
     <input
       class="mono"
       bind:value={typed}
@@ -251,66 +304,75 @@
   </div>
   {#if !stationLocator.trim()}
     <p class="note">Set your station locator in Setup to use the map.</p>
-  {:else if !onMap}
-    <p class="note">Station is off the New Zealand map. Click still sets a heading from your locator.</p>
+  {:else if stationBad}
+    <p class="note">Station locator {stationLocator} is not valid. Click still sets a heading.</p>
   {/if}
-  {#if remoteCall && remoteLocator && !remoteOnMap}
-    <p class="note">{remoteCall} is off the New Zealand map.</p>
+  {#if remoteCall && remoteInfo}
+    <p class="note">
+      {remoteCall}: <span class="mono">{azText(remoteInfo.az)}</span>, {kmText(remoteInfo.km)}
+    </p>
   {/if}
   <div
+    bind:this={wrapEl}
     class="mapwrap"
     role="button"
     tabindex="0"
-    aria-label="New Zealand map. Click to turn the antenna."
+    aria-label="Map centred on the station. Click to turn the antenna; scroll or press + and − to zoom."
     onclick={clickMap}
-    onkeydown={(e) => {
-      if (e.key === "Enter" || e.key === " ") e.preventDefault();
-    }}
+    onkeydown={keyMap}
+    onmousemove={(e) => (hover = aim(e))}
+    onmouseleave={() => (hover = null)}
   >
-  <svg
-    bind:this={mapEl}
-    class="map"
-    viewBox="0 0 {W} {H}"
-    aria-hidden="true"
-  >
-    <rect width={W} height={H} class="sea" />
-    {#each LAND as ring, i (i)}
-      <path d={pathOf(ring)} class="land" />
-    {/each}
-    {#if status.target != null}
-      <path d={needle(status.target, 78)} class="target" />
-    {/if}
-    {#if status.azimuth != null}
-      <path d={needle(status.azimuth, 70)} class="heading" />
-    {/if}
-    {#if onMap}
-      <circle cx={origin[0]} cy={origin[1]} r="3.5" class="station" />
-    {:else}
-      <circle cx={origin[0]} cy={origin[1]} r="18" class="compass" />
-      <text x={origin[0]} y={origin[1] - 22} class="n">N</text>
-    {/if}
-    {#if remoteXy}
-      <circle cx={remoteXy[0]} cy={remoteXy[1]} r="4.5" class="remote" />
-    {/if}
-  </svg>
+    <svg bind:this={mapEl} class="map" viewBox="0 0 {W} {W}" aria-hidden="true">
+      <clipPath id="rotator-map-clip"><rect width={W} height={W} rx="4" /></clipPath>
+      <g clip-path="url(#rotator-map-clip)">
+        <rect width={W} height={W} class="sea" />
+        {#if station}
+          <path d={landPath} class="land" />
+          <path d={borderPath} class="border" />
+          <circle cx={HALF} cy={HALF} r={HALF / 2} class="ring" />
+          <circle cx={HALF} cy={HALF} r={HALF} class="ring" />
+        {:else}
+          <circle cx={HALF} cy={HALF} r="18" class="compass" />
+        {/if}
+        <text x={HALF} y="10" class="n">N</text>
+        {#if status.target != null}
+          <path d={needle(status.target, W)} class="target" />
+        {/if}
+        {#if status.azimuth != null}
+          <path d={needle(status.azimuth, W)} class="heading" />
+        {/if}
+        {#if station}
+          <circle cx={HALF} cy={HALF} r="3" class="station" />
+        {/if}
+        {#if remoteXy}
+          <circle cx={remoteXy[0]} cy={remoteXy[1]} r="4" class="remote" />
+        {/if}
+      </g>
+    </svg>
   </div>
+  {#if station}
+    <div class="zoom">
+      <button onclick={() => zoom(-1)} disabled={rangeKm === RANGES_KM[0]} title="Zoom in">+</button>
+      <button onclick={() => zoom(1)} disabled={rangeKm === RANGES_KM[RANGES_KM.length - 1]} title="Zoom out">−</button>
+      <span class="muted" title="Distance from the station to the edge of the map">{kmText(rangeKm)}</span>
+      {#if hover}
+        <span class="mono hover">
+          {azText(hover.az)}{hover.km <= Math.PI * EARTH_KM ? `, ${kmText(hover.km)}` : ""}
+        </span>
+      {/if}
+    </div>
+  {/if}
 </section>
 
 <style>
   .rotator {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
     background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 6px;
     padding: 10px 12px;
-    flex: 0 0 auto;
-  }
-  h3 {
-    margin: 0 0 6px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--muted);
   }
   .readout {
     margin: 0;
@@ -341,24 +403,35 @@
     color: var(--muted);
   }
   .mapwrap {
+    flex: 1;
+    min-height: 0;
     cursor: crosshair;
     border-radius: 4px;
   }
   .map {
     display: block;
     width: 100%;
-    height: auto;
-    max-height: 210px;
+    height: 100%;
     pointer-events: none;
-    border-radius: 4px;
   }
   .sea {
     fill: color-mix(in srgb, var(--accent) 12%, var(--panel-2));
   }
   .land {
     fill: color-mix(in srgb, var(--ok) 28%, var(--panel));
+    fill-rule: evenodd;
+  }
+  .border {
+    fill: none;
     stroke: var(--border);
-    stroke-width: 1;
+    stroke-width: 0.75;
+  }
+  .ring {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 0.5;
+    stroke-dasharray: 2 3;
+    opacity: 0.6;
   }
   .heading {
     fill: none;
@@ -390,6 +463,21 @@
     fill: var(--muted);
     font-size: 10px;
     text-anchor: middle;
+  }
+  .zoom {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .zoom button {
+    width: 1.8rem;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .hover {
+    margin-left: auto;
+    font-size: 0.8rem;
   }
   .muted {
     color: var(--muted);

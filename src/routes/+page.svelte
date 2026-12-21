@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { listen } from "@tauri-apps/api/event";
+  import { emitTo, listen } from "@tauri-apps/api/event";
   import { open, save } from "@tauri-apps/plugin-dialog";
   import {
     api,
@@ -16,6 +16,9 @@
     rangeTest,
     RIG_STATUS_EVENT,
     ROTATOR_STATUS_EVENT,
+    ROTATOR_CONTEXT_EVENT,
+    ROTATOR_READY_EVENT,
+    ROTATOR_POINT_EVENT,
     CLUSTER_SPOT_EVENT,
     CLUSTER_STATUS_EVENT,
     MULTI_VIEW_EVENT,
@@ -35,6 +38,7 @@
     type QsoRow,
     type RigStatus,
     type RotatorConfig,
+    type RotatorContext,
     type RotatorStatus,
     type Settings,
     type ClusterConfig,
@@ -48,7 +52,6 @@
   import MoveDialog from "$lib/components/MoveDialog.svelte";
   import RigDialog from "$lib/components/RigDialog.svelte";
   import RotatorDialog from "$lib/components/RotatorDialog.svelte";
-  import RotatorPanel from "$lib/components/RotatorPanel.svelte";
   import EditQsoDialog from "$lib/components/EditQsoDialog.svelte";
   import CabrilloDialog from "$lib/components/CabrilloDialog.svelte";
   import AboutDialog from "$lib/components/AboutDialog.svelte";
@@ -145,6 +148,8 @@
   onMount(() => {
     const unlisten = listen<RigStatus>(RIG_STATUS_EVENT, (e) => (rig = e.payload));
     const unlistenRotator = listen<RotatorStatus>(ROTATOR_STATUS_EVENT, (e) => (rotator = e.payload));
+    const unlistenRotatorReady = listen(ROTATOR_READY_EVENT, () => sendRotatorContext(rotatorContext));
+    const unlistenRotatorPoint = listen(ROTATOR_POINT_EVENT, () => pointAtEntry());
     const unlistenSpots = listen<Spot>(CLUSTER_SPOT_EVENT, (e) => {
       const cutoff = Date.now() - KEEP_SPOTS_MS;
       const kept = spots.length && new Date(spots[0].time).getTime() < cutoff
@@ -189,6 +194,8 @@
     return () => {
       unlisten.then((f) => f());
       unlistenRotator.then((f) => f());
+      unlistenRotatorReady.then((f) => f());
+      unlistenRotatorPoint.then((f) => f());
       unlistenSpots.then((f) => f());
       unlistenCluster.then((f) => f());
       unlistenShare.then((f) => f());
@@ -587,6 +594,37 @@
       say(errorText(e), true);
     }
   }
+
+  async function pointAtEntry() {
+    const loc = entry?.targetLocator().trim() ?? "";
+    if (!loc) {
+      say("Enter a locator, or wait for a last-known or QRZ.com grid.", true);
+      return;
+    }
+    try {
+      await api.rotatorPointLocator(loc);
+    } catch (e) {
+      say(errorText(e), true);
+    }
+  }
+
+  // The rotator has its own window while control is on, so the log keeps the room.
+  let rotatorOn = $derived(rotator.enabled);
+  $effect(() => {
+    (rotatorOn ? api.rotatorWindowOpen(false) : api.rotatorWindowClose()).catch((e) => say(errorText(e), true));
+  });
+
+  let rotatorContext = $derived<RotatorContext>({
+    station: stationLocator,
+    call: pickedQso?.call ?? "",
+    locator: pickedQso?.rcvd_locator ?? "",
+  });
+  function sendRotatorContext(ctx: RotatorContext) {
+    emitTo("rotator", ROTATOR_CONTEXT_EVENT, ctx).catch(() => {});
+  }
+  $effect(() => {
+    if (rotatorOn) sendRotatorContext(rotatorContext);
+  });
 </script>
 
 <div class="app">
@@ -655,6 +693,9 @@
     <span class="sep"></span>
     <button onclick={() => (rigDialog = true)}>Radio…</button>
     <button onclick={() => (rotatorDialog = true)}>Rotator…</button>
+    {#if rotator.enabled}
+      <button onclick={() => api.rotatorWindowOpen(true).catch((e) => say(errorText(e), true))} title="Show the rotator window">Map</button>
+    {/if}
     <button onclick={() => (lookupDialog = true)} title="Super Check Partial, country file, contest lists, QRZ.com and DX cluster">Lookups…</button>
     <button onclick={() => (aboutDialog = true)}>About</button>
     {#if notice}
@@ -725,27 +766,15 @@
           />
         </div>
       </div>
-      <div class="side">
-        <ScorePanel
-          {view}
-          {check}
-          rows={rangeRows}
-          {range}
-          {spots}
-          {clusterStatus}
-          onspot={(s) => entry?.useSpot(s.call, s.band, s.comment)}
-        />
-        {#if rotator.enabled}
-          <RotatorPanel
-            status={rotator}
-            {stationLocator}
-            remoteLocator={pickedQso?.rcvd_locator ?? ""}
-            remoteCall={pickedQso?.call ?? ""}
-            getTargetLocator={() => entry?.targetLocator() ?? ""}
-            onerror={(message) => say(message, true)}
-          />
-        {/if}
-      </div>
+      <ScorePanel
+        {view}
+        {check}
+        rows={rangeRows}
+        {range}
+        {spots}
+        {clusterStatus}
+        onspot={(s) => entry?.useSpot(s.call, s.band, s.comment)}
+      />
     </main>
   {:else}
     <section class="welcome">
@@ -1032,18 +1061,6 @@
   }
   .table {
     flex: 1;
-    min-height: 0;
-  }
-  .side {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-height: 0;
-    height: 100%;
-    overflow: hidden;
-  }
-  .side :global(aside) {
-    flex: 1 1 0;
     min-height: 0;
   }
   .stage {

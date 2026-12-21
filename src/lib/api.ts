@@ -439,6 +439,12 @@ export interface RotatorConfig {
   port: number;
 }
 
+export interface RotatorContext {
+  station: string;
+  call: string;
+  locator: string;
+}
+
 export interface RotatorStatus {
   enabled: boolean;
   connected: boolean;
@@ -572,10 +578,10 @@ export const api = {
   rotatorStatus: () => invoke<RotatorStatus>("rotator_status"),
   rotatorSetAzimuth: (azimuth: number) => invoke<void>("rotator_set_azimuth", { azimuth }),
   rotatorPointLocator: (locator: string) => invoke<number>("rotator_point_locator", { locator }),
-  rotatorPointLl: (lat: number, lon: number) => invoke<number>("rotator_point_ll", { lat, lon }),
   rotatorStop: () => invoke<void>("rotator_stop"),
+  rotatorWindowOpen: (focus: boolean) => invoke<void>("rotator_window_open", { focus }),
+  rotatorWindowClose: () => invoke<void>("rotator_window_close"),
   locatorCenter: (locator: string) => invoke<[number, number] | null>("locator_center", { locator }),
-  locatorInNz: (locator: string) => invoke<boolean>("locator_in_nz", { locator }),
   rigModels: () => invoke<RigModel[]>("rig_models"),
   flexDiscover: () => invoke<FlexRadio[]>("flex_discover"),
   serialPorts: () => invoke<SerialPort[]>("serial_ports"),
@@ -595,6 +601,12 @@ export const api = {
 
 export const RIG_STATUS_EVENT = "rig-status";
 export const ROTATOR_STATUS_EVENT = "rotator-status";
+/** Main window to rotator window: the station and the contact clicked in the log. */
+export const ROTATOR_CONTEXT_EVENT = "rotator-context";
+/** Rotator window to main window: it has opened and wants the context. */
+export const ROTATOR_READY_EVENT = "rotator-ready";
+/** Rotator window to main window: Point at the locator on the entry line. */
+export const ROTATOR_POINT_EVENT = "rotator-point";
 export const MULTI_VIEW_EVENT = "multi-view";
 export const MULTI_STATUS_EVENT = "multi-status";
 export const MULTI_STATIONS_EVENT = "multi-stations";

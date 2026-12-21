@@ -14,6 +14,7 @@ mod multi;
 mod qrz;
 mod rig;
 mod rotator;
+mod rotator_window;
 mod scp;
 mod settings;
 mod store;
@@ -56,6 +57,7 @@ pub fn run() {
             app.state::<AppState>().cluster.start(app.handle().clone(), cluster, login);
             Ok(())
         })
+        .on_window_event(rotator_window::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::list_contests,
             commands::get_settings,
@@ -82,10 +84,10 @@ pub fn run() {
             commands::rotator_status,
             commands::rotator_set_azimuth,
             commands::rotator_point_locator,
-            commands::rotator_point_ll,
             commands::rotator_stop,
+            commands::rotator_window_open,
+            commands::rotator_window_close,
             commands::locator_center,
-            commands::locator_in_nz,
             commands::rig_models,
             commands::flex_discover,
             commands::serial_ports,
@@ -122,6 +124,7 @@ pub fn run() {
                 state.multi.shutdown();
                 state.rig.shutdown();
                 state.rotator.stop(app);
+                state.rotator_place.save();
             }
         });
 }

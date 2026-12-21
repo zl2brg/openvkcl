@@ -8,11 +8,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Optional PstRotator azimuth control, off by default. **Rotator…** connects
-  over UDP. **Point** turns to the locator on the entry line, **Go** takes a
-  typed heading, **Stop** halts the rotor, and a click on the New Zealand map
-  sets the heading from the station. Click a callsign in the log to turn to
-  that contact; the map marks it with a dot. The map shows the current
-  heading and the target.
+  over UDP, and the controls open in their own window, so the log keeps its
+  room. **Map** on the toolbar reopens the window if it is closed, and the
+  window remembers its place and size. **Point** turns to the locator on the
+  entry line, **Go** takes a typed heading, **Stop** halts the rotor, and a
+  click on the map sets the heading from the station. Click a callsign in the log to turn to that
+  contact; the map marks it with a dot and shows its bearing and distance.
+  The map shows the current heading and the target.
+- The rotator map is centred on the station anywhere in the world (an
+  azimuthal equidistant map, so headings from the centre are true) and zooms
+  from 50 km to the whole world with the mouse wheel, **+** and **−**, or the
+  buttons under it. Australia and New Zealand have detailed coastlines and
+  Australian state borders are drawn.
+
+### Changed
+
+- **By band** in the score panel appears only when it differs from the score
+  table (dupes, invalid contacts, or bands scored together), and lists bands
+  in band order.
 
 ## [0.9.0] - 2026-12-21
 

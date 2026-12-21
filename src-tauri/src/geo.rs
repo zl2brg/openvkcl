@@ -79,13 +79,32 @@ pub fn distance_km_limited(a: &str, b: &str, max_chars: Option<usize>) -> Option
 pub fn distance_km(a: &str, b: &str) -> Option<f64> {
     let (lat1, lon1) = center(a)?;
     let (lat2, lon2) = center(b)?;
+    Some(distance_ll(lat1, lon1, lat2, lon2))
+}
+
+fn distance_ll(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     let (p1, p2) = (lat1.to_radians(), lat2.to_radians());
     let dp = (lat2 - lat1).to_radians();
     let dl = (lon2 - lon1).to_radians();
     let h = (dp / 2.0).sin().powi(2) + p1.cos() * p2.cos() * (dl / 2.0).sin().powi(2);
-    Some(2.0 * EARTH_RADIUS_KM * h.sqrt().asin())
+    2.0 * EARTH_RADIUS_KM * h.sqrt().asin()
 }
 
+/// Initial great-circle bearing from one point to another, degrees clockwise from north.
+pub fn bearing_ll(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
+    let (p1, p2) = (lat1.to_radians(), lat2.to_radians());
+    let dl = (lon2 - lon1).to_radians();
+    let y = dl.sin() * p2.cos();
+    let x = p1.cos() * p2.sin() - p1.sin() * p2.cos() * dl.cos();
+    (y.atan2(x).to_degrees() + 360.0) % 360.0
+}
+
+/// Initial bearing from the centre of one locator to the centre of another.
+pub fn bearing_deg(from: &str, to: &str) -> Option<f64> {
+    let (lat1, lon1) = center(from)?;
+    let (lat2, lon2) = center(to)?;
+    Some(bearing_ll(lat1, lon1, lat2, lon2))
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,5 +145,19 @@ mod tests {
         // Two points 1 km apart in the same sub-square measure 0 when truncated to 6 characters.
         assert!(distance_km("RF73jc11", "RF73jc19").unwrap() > 0.5);
         assert_eq!(distance_km_limited("RF73jc11", "RF73jc19", Some(6)), Some(0.0));
+    }
+
+    #[test]
+    fn bearings() {
+        // Same square: no useful direction, but a number is still returned.
+        let same = bearing_deg("RF73", "RF73").unwrap();
+        assert!((0.0..360.0).contains(&same));
+        // Auckland (RF73) to Wellington (RE78) is roughly south.
+        let south = bearing_deg("RF73", "RE78").unwrap();
+        assert!((160.0..200.0).contains(&south), "{south}");
+        // Wellington to Auckland is roughly north.
+        let north = bearing_deg("RE78", "RF73").unwrap();
+        assert!(north < 30.0 || north > 330.0, "{north}");
+        assert!(bearing_deg("RF73", "nope").is_none());
     }
 }

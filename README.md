@@ -85,6 +85,10 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
   network: band, mode and frequency follow the radio. The Windows installer
   includes Hamlib 4.7.2. Linux and macOS use the Hamlib installed on that
   computer. Microwave transverter frequencies need Hamlib 4.6.1 or later.
+- Optional PstRotator azimuth control, off by default: Point at the locator
+  on the entry line, type a heading, or click a zoomable map centred on your
+  station. See
+  [Rotator control](#rotator-control).
 - Super Check Partial: matching calls from MASTER.SCP and your log, plus N+1
   (one character different) suggestions, as you type. Download the latest
   MASTER.SCP from **Lookups…** or import your own file. MASTER.SCP and the
@@ -273,6 +277,45 @@ OpenVKCL talks to the radio through one of:
 
 Choose **Radio…** and connect. The connection is remembered and re-established
 when the app starts.
+
+### Rotator control
+
+Azimuth-only control of [PstRotator](https://www.qsl.net/yo3dmu/) is off until
+you turn it on. In PstRotator, enable **UDP Control** (Setup) and leave the
+UDP port at 12000 unless you change it in OpenVKCL. OpenVKCL sends commands
+to that port and reads the antenna position from the next port (12001 by
+default).
+
+Choose **Rotator…**, tick **Control PstRotator**, and connect. A separate
+rotator window then opens with the current heading, **Point**, a typed
+azimuth with **Go**, **Stop**, and a map. It stays above the log, remembers
+where you put it and how big, and closes when rotator control is turned off.
+If you close it, **Map** on the toolbar brings it back. **Point** turns to the
+locator on the entry line, or to the last locator from that station or
+QRZ.com if the locator field is empty. Click a callsign in the log to turn
+to that contact, mark it with a dot on the map, and show its bearing and
+distance. Click the map to turn to that bearing.
+
+The map is centred on your station locator, anywhere in the world, with
+north up. It is an azimuthal equidistant map, so a straight line from the
+centre is the great-circle path and the bearing is true at every zoom.
+Scroll the mouse wheel over the map, press **+** or **−** with the map
+selected, or use the buttons under it to zoom from 50 km to the whole world;
+the distance shown is from your station to the edge of the map. Moving the
+mouse over the map shows the bearing and distance to that point. The solid
+needle is the current heading; the dashed needle is the target. If your
+locator is missing, the numeric controls and a compass needle still work.
+
+Coastlines are from [Natural Earth](https://www.naturalearthdata.com/)
+(public domain), with the most detail for Australia and New Zealand.
+
+Each extra copy of OpenVKCL keeps its own rotator settings, the same way it
+keeps its own radio.
+
+To try rotator control without PstRotator, run the emulator in the source
+tree, `python3 scripts/pstrotator-emu.py`, and connect **Rotator…** to
+`127.0.0.1` port 12000. It turns at 30° a second (`--speed` changes that)
+and prints each command it receives.
 
 On Linux, the packaged app appears under the **Hamradio** menu where that
 submenu exists (KDE with `extra-xdg-menus`), otherwise under Internet.

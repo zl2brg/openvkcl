@@ -90,6 +90,14 @@
     const used = view.score.groups.filter((g) => g.qsos > 0);
     return view.score.groups.length > 3 ? used : view.score.groups;
   });
+  /** Contacts logged on each band, in band order; empty when the score table already shows the same counts. */
+  let byBand = $derived.by(() => {
+    const order = view.contest.bands;
+    const rank = (b: string) => (order.includes(b) ? order.indexOf(b) : order.length);
+    const list = [...view.score.by_band].sort(([a], [b]) => rank(a) - rank(b));
+    const same = list.every(([band, n]) => view.score.groups.some((g) => g.name === band && g.qsos === n));
+    return same ? [] : list;
+  });
   let sessions = $derived(
     view.contest.sessions.map((s) => ({
       from: start.getTime() + s.start_minute * 60_000,
@@ -197,12 +205,12 @@
       {/if}
     </section>
 
-    {#if view.score.by_band.length}
+    {#if byBand.length}
       <section>
         <h3>By band</h3>
         <table>
           <tbody>
-            {#each view.score.by_band as [band, n] (band)}
+            {#each byBand as [band, n] (band)}
               <tr><td>{band}</td><td>{n}</td></tr>
             {/each}
           </tbody>

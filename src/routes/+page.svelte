@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { listen } from "@tauri-apps/api/event";
+  import { emitTo, listen } from "@tauri-apps/api/event";
   import { open, save } from "@tauri-apps/plugin-dialog";
   import {
     api,
     applyChange,
     emptyMulti,
+    emptyRotator,
     emptyStation,
     errorText,
     fillView,
@@ -14,6 +15,10 @@
     dayBound,
     rangeTest,
     RIG_STATUS_EVENT,
+    ROTATOR_STATUS_EVENT,
+    ROTATOR_CONTEXT_EVENT,
+    ROTATOR_READY_EVENT,
+    ROTATOR_POINT_EVENT,
     CLUSTER_SPOT_EVENT,
     CLUSTER_STATUS_EVENT,
     MULTI_VIEW_EVENT,
@@ -32,6 +37,9 @@
     type QrzConfig,
     type QsoRow,
     type RigStatus,
+    type RotatorConfig,
+    type RotatorContext,
+    type RotatorStatus,
     type Settings,
     type ClusterConfig,
     type ClusterStatus,
@@ -43,6 +51,7 @@
   import SetupDialog from "$lib/components/SetupDialog.svelte";
   import MoveDialog from "$lib/components/MoveDialog.svelte";
   import RigDialog from "$lib/components/RigDialog.svelte";
+  import RotatorDialog from "$lib/components/RotatorDialog.svelte";
   import EditQsoDialog from "$lib/components/EditQsoDialog.svelte";
   import CabrilloDialog from "$lib/components/CabrilloDialog.svelte";
   import AboutDialog from "$lib/components/AboutDialog.svelte";
@@ -62,6 +71,7 @@
   let view = $state.raw<LogView | null>(null);
   let logVersion = $state(0);
   let rig = $state<RigStatus>({ connected: false, freq_hz: null, band: null, mode: null, rig_mode: null, error: null });
+  let rotator = $state<RotatorStatus>(emptyRotator());
   let clusterStatus = $state<ClusterStatus>({ connected: false, node: "", error: null });
   /** Recent DX cluster spots, oldest first: the last two hours, as the backend keeps. */
   let spots = $state<Spot[]>([]);
@@ -75,6 +85,7 @@
   let setupDialog = $state<{ initial: LogSetup; isNew: boolean } | null>(null);
   let moveDialog = $state(false);
   let rigDialog = $state(false);
+  let rotatorDialog = $state(false);
   let aboutDialog = $state(false);
   let lookupDialog = $state(false);
   let editRow = $state<QsoRow | null>(null);
@@ -121,7 +132,10 @@
   }
 
   function setView(v: LogView) {
-    if (v.path !== view?.path) range = { from: "", to: "" };
+    if (v.path !== view?.path) {
+      range = { from: "", to: "" };
+      pickedQso = null;
+    }
     view = v;
     logVersion++;
   }
@@ -133,6 +147,9 @@
 
   onMount(() => {
     const unlisten = listen<RigStatus>(RIG_STATUS_EVENT, (e) => (rig = e.payload));
+    const unlistenRotator = listen<RotatorStatus>(ROTATOR_STATUS_EVENT, (e) => (rotator = e.payload));
+    const unlistenRotatorReady = listen(ROTATOR_READY_EVENT, () => sendRotatorContext(rotatorContext));
+    const unlistenRotatorPoint = listen(ROTATOR_POINT_EVENT, () => pointAtEntry());
     const unlistenSpots = listen<Spot>(CLUSTER_SPOT_EVENT, (e) => {
       const cutoff = Date.now() - KEEP_SPOTS_MS;
       const kept = spots.length && new Date(spots[0].time).getTime() < cutoff
@@ -160,6 +177,7 @@
         settings = await api.getSettings();
         version = await api.appVersion();
         rig = await api.rigStatus();
+        rotator = await api.rotatorStatus();
         clusterStatus = await api.clusterStatus();
         spots = await api.clusterSpots();
         onStatus(await api.multiStatus());
@@ -175,6 +193,9 @@
     })();
     return () => {
       unlisten.then((f) => f());
+      unlistenRotator.then((f) => f());
+      unlistenRotatorReady.then((f) => f());
+      unlistenRotatorPoint.then((f) => f());
       unlistenSpots.then((f) => f());
       unlistenCluster.then((f) => f());
       unlistenShare.then((f) => f());
@@ -534,6 +555,76 @@
       say(errorText(e), true);
     }
   }
+
+  async function connectRotator(config: RotatorConfig) {
+    try {
+      await api.rotatorConnect(config);
+      if (settings) settings.rotator = config;
+      rotator = await api.rotatorStatus();
+      rotatorDialog = false;
+      refocus();
+    } catch (e) {
+      say(errorText(e), true);
+    }
+  }
+
+  async function disconnectRotator() {
+    try {
+      await api.rotatorDisconnect();
+      rotator = await api.rotatorStatus();
+    } catch (e) {
+      say(errorText(e), true);
+    }
+  }
+
+  let stationLocator = $derived(view?.setup.station.locator || settings?.station.locator || "");
+  let pickedQso = $state<QsoRow | null>(null);
+
+  async function pointAtQso(row: QsoRow) {
+    pickedQso = row;
+    const loc = row.rcvd_locator.trim();
+    if (!loc) {
+      say(`${row.call} has no locator`, true);
+      return;
+    }
+    if (!rotator.connected) return;
+    try {
+      await api.rotatorPointLocator(loc);
+    } catch (e) {
+      say(errorText(e), true);
+    }
+  }
+
+  async function pointAtEntry() {
+    const loc = entry?.targetLocator().trim() ?? "";
+    if (!loc) {
+      say("Enter a locator, or wait for a last-known or QRZ.com grid.", true);
+      return;
+    }
+    try {
+      await api.rotatorPointLocator(loc);
+    } catch (e) {
+      say(errorText(e), true);
+    }
+  }
+
+  // The rotator has its own window while control is on, so the log keeps the room.
+  let rotatorOn = $derived(rotator.enabled);
+  $effect(() => {
+    (rotatorOn ? api.rotatorWindowOpen(false) : api.rotatorWindowClose()).catch((e) => say(errorText(e), true));
+  });
+
+  let rotatorContext = $derived<RotatorContext>({
+    station: stationLocator,
+    call: pickedQso?.call ?? "",
+    locator: pickedQso?.rcvd_locator ?? "",
+  });
+  function sendRotatorContext(ctx: RotatorContext) {
+    emitTo("rotator", ROTATOR_CONTEXT_EVENT, ctx).catch(() => {});
+  }
+  $effect(() => {
+    if (rotatorOn) sendRotatorContext(rotatorContext);
+  });
 </script>
 
 <div class="app">
@@ -601,6 +692,10 @@
     {/if}
     <span class="sep"></span>
     <button onclick={() => (rigDialog = true)}>Radio…</button>
+    <button onclick={() => (rotatorDialog = true)}>Rotator…</button>
+    {#if rotator.enabled}
+      <button onclick={() => api.rotatorWindowOpen(true).catch((e) => say(errorText(e), true))} title="Show the rotator window">Map</button>
+    {/if}
     <button onclick={() => (lookupDialog = true)} title="Super Check Partial, country file, contest lists, QRZ.com and DX cluster">Lookups…</button>
     <button onclick={() => (aboutDialog = true)}>About</button>
     {#if notice}
@@ -655,6 +750,7 @@
             contest={view.contest}
             band={share.role === "scoreboard" ? "" : entryBand}
             highlight={check?.previous[0]?.call ?? ""}
+            picked={pickedQso?.id ?? 0}
             bind:range
             onedit={(r) => {
               if (!otherBand(r)) editRow = r;
@@ -663,6 +759,7 @@
               if (!otherBand(r)) deleteQso(r.id);
             }}
             onallow={(r) => !otherBand(r)}
+            oncall={rotator.enabled ? pointAtQso : undefined}
             onsave={saveQso}
             onerror={(message) => say(message, true)}
             ondone={refocus}
@@ -765,6 +862,19 @@
     onconnect={connectRig}
     onclose={() => {
       rigDialog = false;
+      refocus();
+    }}
+  />
+{/if}
+
+{#if rotatorDialog && settings}
+  <RotatorDialog
+    initial={settings.rotator ?? { enabled: false, host: "127.0.0.1", port: 12000 }}
+    status={rotator}
+    onconnect={connectRotator}
+    ondisconnect={disconnectRotator}
+    onclose={() => {
+      rotatorDialog = false;
       refocus();
     }}
   />

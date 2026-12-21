@@ -433,6 +433,26 @@ export interface RigStatus {
   error: string | null;
 }
 
+export interface RotatorConfig {
+  enabled: boolean;
+  host: string;
+  port: number;
+}
+
+export interface RotatorContext {
+  station: string;
+  call: string;
+  locator: string;
+}
+
+export interface RotatorStatus {
+  enabled: boolean;
+  connected: boolean;
+  azimuth: number | null;
+  target: number | null;
+  error: string | null;
+}
+
 export interface QrzConfig {
   enabled: boolean;
   username: string;
@@ -466,6 +486,7 @@ export interface ScpMatches {
 export interface Settings {
   station: Station;
   rig: RigConfig;
+  rotator: RotatorConfig;
   qrz: QrzConfig;
   cluster: ClusterConfig;
   last_log: string | null;
@@ -552,6 +573,15 @@ export const api = {
   rigConnect: (config: RigConfig) => invoke<void>("rig_connect", { config }),
   rigDisconnect: () => invoke<void>("rig_disconnect"),
   rigStatus: () => invoke<RigStatus>("rig_status"),
+  rotatorConnect: (config: RotatorConfig) => invoke<void>("rotator_connect", { config }),
+  rotatorDisconnect: () => invoke<void>("rotator_disconnect"),
+  rotatorStatus: () => invoke<RotatorStatus>("rotator_status"),
+  rotatorSetAzimuth: (azimuth: number) => invoke<void>("rotator_set_azimuth", { azimuth }),
+  rotatorPointLocator: (locator: string) => invoke<number>("rotator_point_locator", { locator }),
+  rotatorStop: () => invoke<void>("rotator_stop"),
+  rotatorWindowOpen: (focus: boolean) => invoke<void>("rotator_window_open", { focus }),
+  rotatorWindowClose: () => invoke<void>("rotator_window_close"),
+  locatorCenter: (locator: string) => invoke<[number, number] | null>("locator_center", { locator }),
   rigModels: () => invoke<RigModel[]>("rig_models"),
   flexDiscover: () => invoke<FlexRadio[]>("flex_discover"),
   serialPorts: () => invoke<SerialPort[]>("serial_ports"),
@@ -570,6 +600,13 @@ export const api = {
 };
 
 export const RIG_STATUS_EVENT = "rig-status";
+export const ROTATOR_STATUS_EVENT = "rotator-status";
+/** Main window to rotator window: the station and the contact clicked in the log. */
+export const ROTATOR_CONTEXT_EVENT = "rotator-context";
+/** Rotator window to main window: it has opened and wants the context. */
+export const ROTATOR_READY_EVENT = "rotator-ready";
+/** Rotator window to main window: Point at the locator on the entry line. */
+export const ROTATOR_POINT_EVENT = "rotator-point";
 export const MULTI_VIEW_EVENT = "multi-view";
 export const MULTI_STATUS_EVENT = "multi-status";
 export const MULTI_STATIONS_EVENT = "multi-stations";
@@ -634,6 +671,10 @@ export function emptyMulti(): MultiStatus {
 }
 export const CLUSTER_SPOT_EVENT = "cluster-spot";
 export const CLUSTER_STATUS_EVENT = "cluster-status";
+
+export function emptyRotator(): RotatorStatus {
+  return { enabled: false, connected: false, azimuth: null, target: null, error: null };
+}
 
 export function emptyStation(): Station {
   return {

@@ -18,12 +18,14 @@
     rows,
     contest,
     highlight = "",
+    picked = 0,
     band = "",
     range = $bindable({ from: "", to: "" }),
     onedit,
     ondelete,
     onsave,
     onallow,
+    oncall,
     onerror,
     ondone,
   }: {
@@ -31,11 +33,15 @@
     contest: ContestDef;
     /** Rows with this call are highlighted. */
     highlight?: string;
+    /** Contact whose remote station is shown on the rotator map. */
+    picked?: number;
     /** The band selected on the entry line. Empty when there is no entry line. */
     band?: string;
     /** Dates to show the log between, in general logs. */
     range?: DateRange;
     onedit: (row: QsoRow) => void;
+    /** Clicking a callsign, when the rotator can point at that contact. */
+    oncall?: (row: QsoRow) => void;
     ondelete: (row: QsoRow) => void;
     /** One field of a contact changed in the list. */
     onsave: (qso: Qso) => void;
@@ -525,8 +531,19 @@
         type="button"
         class="token"
         class:empty={!shownValue(r, field)}
-        title={field === "comment" && r.comment ? r.comment : `Change ${FIELD_LABEL[field]}`}
-        onclick={(e) => begin(e, r, field)}
+        title={field === "call" && oncall
+          ? `Point the antenna at ${r.call}`
+          : field === "comment" && r.comment
+            ? r.comment
+            : `Change ${FIELD_LABEL[field]}`}
+        onclick={(e) => {
+          if (field === "call" && oncall) {
+            e.stopPropagation();
+            oncall(r);
+            return;
+          }
+          begin(e, r, field);
+        }}
       >{shownValue(r, field) || "·"}</button>
     {/if}
   {/snippet}
@@ -555,7 +572,7 @@
           {@const s = status(r)}
           <tr
             class:dim={r.dupe || !!r.invalid}
-            class:hl={highlight && r.call === highlight}
+            class:hl={(highlight && r.call === highlight) || r.id === picked}
             class:menu-row={menu?.row.id === r.id}
             ondblclick={() => onedit(r)}
             oncontextmenu={(e) => openMenu(e, r)}

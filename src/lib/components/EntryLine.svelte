@@ -271,6 +271,11 @@
     callInput?.focus();
   }
 
+  /** Locator to point the antenna at: typed, else last known, else QRZ.com. */
+  export function targetLocator(): string {
+    return rcvdLoc.trim() || check?.known_locator || qrz?.grid || "";
+  }
+
   /**
    * Work a DX cluster spot: fill in the call and, unless the radio sets them,
    * the spot's band and any mode its comment names (e.g. "FT8 -12dB").

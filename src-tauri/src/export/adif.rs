@@ -124,6 +124,7 @@ mod tests {
             },
             sent_number: String::new(),
             serial_per_band: false,
+            vkcl_space: None,
             utc_offset_minutes: 600,
             location: String::new(),
             categories: Default::default(),

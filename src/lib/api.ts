@@ -36,6 +36,8 @@ export interface ContestDef {
   serial_per_band: boolean;
   /** When the setup dialog should tick separate serials per band. */
   serial_per_band_when: "never" | "multi_op" | "multi_tx";
+  /** New logs default to VKCL Space: call → RST received → number → locator. */
+  vkcl_space: boolean;
   workable: string[];
   blocks: { minutes: number } | null;
   sessions: { start_minute: number; minutes: number }[];
@@ -76,6 +78,11 @@ export interface NumberList {
 export function isRover(contest: ContestDef, setup: LogSetup): boolean {
   const r = contest.rover;
   return !!r && setup.categories[r.category] === r.value;
+}
+
+/** Space skips RST sent, as in VKCL. Unset logs follow the contest default. */
+export function usesVkclSpace(contest: ContestDef, setup: LogSetup): boolean {
+  return setup.vkcl_space ?? contest.vkcl_space;
 }
 
 /**
@@ -147,6 +154,11 @@ export interface LogSetup {
   station: Station;
   sent_number: string;
   serial_per_band: boolean;
+  /**
+   * Space skips RST sent: call → RST received → number → locator, as in VKCL.
+   * `null` uses the contest default.
+   */
+  vkcl_space: boolean | null;
   utc_offset_minutes: number;
   location: string;
   categories: Record<string, string>;

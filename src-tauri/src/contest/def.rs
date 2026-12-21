@@ -51,6 +51,10 @@ pub struct ContestDef {
     /// Off unless a contest's rules restart the serial for some multi-operator entries.
     #[serde(default)]
     pub serial_per_band_when: SerialPerBandWhen,
+    /// New logs default to VKCL Space: call → RST received → number → locator,
+    /// skipping RST sent. On for the WIA contests; optional and off for the others.
+    #[serde(default)]
+    pub vkcl_space: bool,
     /// Prefixes (e.g. "VK", "ZL") of stations that may be worked. Empty means anyone.
     #[serde(default)]
     pub workable: Vec<String>,

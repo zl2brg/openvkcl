@@ -24,6 +24,7 @@ default_start_utc = "00:00"
 bands = ["160m", "80m", "40m", "20m", "15m", "10m"]
 modes = ["PH", "CW"]
 exchange = ["rst", "number"]
+vkcl_space = true
 number_label = "Shire/Zone"
 
 [number_list]

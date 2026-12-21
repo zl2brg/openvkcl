@@ -9,6 +9,7 @@ default_start_utc = "10:00"
 bands = ["80m"]
 modes = ["PH", "CW"]
 exchange = ["rst", "serial"]
+vkcl_space = true
 workable = ["VK", "VL", "VJ", "VI", "AX", "VH", "VM", "VN", "VZ", "ZL", "ZM"]
 
 [rework]

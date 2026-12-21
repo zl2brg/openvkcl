@@ -14,6 +14,7 @@
     isRover,
     modeClass,
     numberMeaning,
+    usesVkclSpace,
     parseDateTimeText,
     zoneLabel,
     type CheckResult,
@@ -103,6 +104,7 @@
   let hasLoc = $derived(contest.exchange.includes("locator"));
   let hasRst = $derived(!contest.generic || contest.exchange.includes("rst"));
   let general = $derived(contest.general);
+  let vkclSpace = $derived(usesVkclSpace(contest, setup));
   let defaultRst = $derived(rstFor(mode));
   let sentProblem = $derived(hasRst ? reportProblem(mode, sentRst) : null);
   let rcvdProblem = $derived(hasRst ? reportProblem(mode, rcvdRst) : null);
@@ -342,9 +344,41 @@
     ].filter((x): x is HTMLInputElement => !!x);
   }
 
+  /** Space in VKCL order: call, RST received, number received, locator. RST sent is skipped. */
+  function spaceOrder(): HTMLInputElement[] {
+    if (!vkclSpace) return fieldOrder();
+    const time = manualTime ? timeInput : undefined;
+    if (general) {
+      return [time, callInput, rstInput, nameInput, commentInput].filter(
+        (x): x is HTMLInputElement => !!x,
+      );
+    }
+    return [
+      time,
+      callInput,
+      hasRst ? rstInput : undefined,
+      hasNr ? nrInput : undefined,
+      hasExch || hasText ? exchInput : undefined,
+      hasLoc ? locInput : undefined,
+    ].filter((x): x is HTMLInputElement => !!x);
+  }
+
   function step<T>(list: T[], cur: T, dir: number): T {
     const i = list.indexOf(cur);
     return list[(i + dir + list.length) % list.length];
+  }
+
+  /** Next Space stop. From a skipped field (RST sent), take the next received field. */
+  function nextSpace(cur: HTMLInputElement): HTMLInputElement {
+    const order = spaceOrder();
+    if (order.includes(cur)) return step(order, cur, 1);
+    const full = fieldOrder();
+    const i = full.indexOf(cur);
+    for (let k = 1; k <= full.length; k++) {
+      const cand = full[(i + k) % full.length];
+      if (order.includes(cand)) return cand;
+    }
+    return order[0];
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -361,11 +395,11 @@
       !(e.target as HTMLInputElement).dataset.text
     ) {
       e.preventDefault();
-      const next = step(fieldOrder(), e.target as HTMLInputElement, 1);
+      const next = nextSpace(e.target as HTMLInputElement);
       next.focus();
       next.select();
     } else if (e.key === "Tab" && !e.altKey && !e.ctrlKey && !e.metaKey) {
-      // Tab / Shift+Tab cycle the same fields as Space, including the text ones,
+      // Tab / Shift+Tab cycle every entry field, including RST sent and the text ones,
       // plus the Log button (skipped while it is disabled, as it can't take focus).
       const stops: HTMLElement[] = [...fieldOrder()];
       if (logButton && !logButton.disabled) stops.push(logButton);
@@ -751,8 +785,12 @@
     {:else}
       <span class="muted"
         >{general
-          ? "Space moves between call and report fields · Tab also reaches name, comment and the Log Button"
-          : "Space or Tab moves between fields · Tab also reaches the Log Button"} · Enter logs · Esc clears · Alt+arrows change
+          ? vkclSpace
+            ? "Space: call, RST received · Tab also reaches RST sent, name, comment and the Log Button"
+            : "Space moves between call and report fields · Tab also reaches name, comment and the Log Button"
+          : vkclSpace
+            ? "Space: call, RST received, number, locator · Tab also reaches RST sent and the Log Button"
+            : "Space or Tab moves between fields · Tab also reaches the Log Button"} · Enter logs · Esc clears · Alt+arrows change
         band/mode</span
       >
     {/if}
@@ -900,7 +938,7 @@
     width: 18ch;
     min-width: 0;
     font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
-    font-size: 1.2rem;
+    font-size: 1rem;
   }
   .when .cap {
     display: flex;
@@ -926,7 +964,7 @@
   .when .face {
     width: 100%;
     box-sizing: border-box;
-    font-size: 1.2rem;
+    font-size: 1rem;
   }
   .when input[aria-invalid="true"] {
     border-color: var(--warn);

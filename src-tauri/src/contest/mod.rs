@@ -138,6 +138,7 @@ mod tests {
             },
             sent_number: "10".into(),
             serial_per_band: false,
+            vkcl_space: None,
             utc_offset_minutes: 600,
             location: String::new(),
             categories: Default::default(),
@@ -192,6 +193,16 @@ mod tests {
         );
         assert_eq!(def("wia-rd").serial_per_band_when, SerialPerBandWhen::Never);
         assert_eq!(def("wia-ha").serial_per_band_when, SerialPerBandWhen::Never);
+    }
+
+    #[test]
+    fn wia_contests_default_to_vkcl_space() {
+        let (defs, errors) = load_all(None);
+        assert!(errors.is_empty(), "{errors:?}");
+        for d in defs {
+            let wia = d.id.starts_with("wia-");
+            assert_eq!(d.vkcl_space, wia, "{}", d.id);
+        }
     }
 
     #[test]

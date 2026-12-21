@@ -247,6 +247,7 @@
       station: settings ? { ...settings.station } : emptyStation(),
       sent_number: "",
       serial_per_band: contest?.serial_per_band ?? false,
+      vkcl_space: contest?.vkcl_space ?? false,
       utc_offset_minutes: -today.getTimezoneOffset(),
       location: "",
       categories: Object.fromEntries((contest?.categories ?? []).map((c) => [c.key, c.default])),

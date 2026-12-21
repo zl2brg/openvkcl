@@ -47,6 +47,9 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
   station can be worked again on that band and mode. Click a column header to
   sort the log; use **Search log** (Ctrl+F / ⌘F) to find a callsign. Tick
   **Current band** to list only contacts on the band selected on the entry line.
+- **VKCL entry field selection**: Space goes call, RST received, number
+  received, then locator, skipping RST sent. On by default for WIA contests;
+  optional and off for other logs. Tab still reaches RST sent.
 - Distance scoring from 6, 8 or 10-character Maidenhead locators.
 - A generic contest for events that are not in the list, such as QRP Hours or a
   sprint whose exchange is the air temperature. You name it, set the length and
@@ -113,6 +116,10 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
    Super Check Partial matches appear underneath (calls already in the log are
    highlighted; click one to use it), with the QRZ.com details when enabled.
 3. **Space** moves to the next exchange field, **Enter** logs, **Esc** clears.
+   WIA contests default to VKCL entry field selection: call, RST received, number received,
+   then locator. RST sent is skipped; Tab still reaches it. Tick or clear
+   **VKCL entry field selection** in setup to change that. Other logs leave it off, so Space
+   also stops on RST sent.
    The time is shown to the left of the callsign, from the PC clock, and it is
    not a field until **Edit** is ticked. With Edit off, the callsign is still
    the first field. Tick **Edit** to log a contact at a chosen time; a time
@@ -121,10 +128,12 @@ Changes are listed in [CHANGELOG](CHANGELOG.md).
    time and UTC. The clock in the top bar shows the same time and does not
    switch it. The log and exports always use UTC.
    In a contest the row is call, RST sent, the exchange you are sending, RST
-   received, then the number received. Space and Tab go from the call to RST
-   sent, then RST received, then the serial, number and locator. In a general
-   log it goes call, RST sent, RST received, name, then comment. **Tab** does
-   the same (and also works in name and comment, where Space types a space),
+   received, then the number received. With VKCL entry field selection off, Space and Tab go
+   from the call to RST sent, then RST received, then the serial, number and
+   locator. With it on, Space goes from the call to RST received, then the
+   serial, number and locator. In a general log Space goes call, RST sent, RST
+   received, name, then comment. **Tab** always visits every field, including
+   RST sent (and also works in name and comment, where Space types a space),
    but stops on the **Log** button after the last field; **Shift+Tab** goes
    back. Both wrap round to the call.
    Without a radio connected, **Alt+Up/Down** changes band and **Alt+Left/Right** changes mode.

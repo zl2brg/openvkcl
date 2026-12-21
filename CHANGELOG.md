@@ -3,6 +3,19 @@
 All notable changes to OpenVKCL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.9.0] - 2026-12-21
+
+### Added
+
+- VKCL entry field selection: Space goes call → RST received → number received → locator,
+  skipping RST sent. On by default for WIA contests; optional and off for
+  other logs. Tab still reaches RST sent. Change it in setup.
+
+### Changed
+
+- The date and time on the entry line are smaller than the callsign and
+  exchange fields.
+
 ## [0.8.1] - 2026-12-19
 
 ### Fixed

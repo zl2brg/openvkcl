@@ -30,6 +30,10 @@ pub struct LogSetup {
     /// Number contacts in a separate serial series on each band.
     #[serde(default)]
     pub serial_per_band: bool,
+    /// Space skips RST sent: call → RST received → number → locator, as in VKCL.
+    /// `None` uses the contest default (`ContestDef::vkcl_space`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vkcl_space: Option<bool>,
     /// Station's offset from UTC, used for local-time scoring bonuses.
     #[serde(default)]
     pub utc_offset_minutes: i32,

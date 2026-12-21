@@ -397,6 +397,7 @@ mod tests {
             },
             sent_number: "12".into(),
             serial_per_band: false,
+            vkcl_space: None,
             utc_offset_minutes: 600,
             location: String::new(),
             categories: Default::default(),
@@ -438,6 +439,7 @@ mod tests {
 
         let (store, loaded) = Store::open(&path).unwrap();
         assert_eq!(loaded.sent_number, "12");
+        assert_eq!(loaded.vkcl_space, None);
         let qsos = store.qsos().unwrap();
         assert_eq!(qsos.len(), 1);
         assert_eq!(qsos[0].call, "VK2ABD");

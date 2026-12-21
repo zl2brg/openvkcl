@@ -129,6 +129,7 @@ mod tests {
             },
             sent_number: "10".into(),
             serial_per_band: false,
+            vkcl_space: None,
             utc_offset_minutes: 600,
             location: "VIC".into(),
             categories: def

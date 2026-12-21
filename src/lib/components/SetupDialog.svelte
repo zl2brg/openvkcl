@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import Modal from "./Modal.svelte";
   import CodeSuggest from "./CodeSuggest.svelte";
-  import { codeMatches, isLocator, isRover, numberMeaning, pad, type Bonus, type ContestDef, type LogSetup } from "$lib/api";
+  import { codeMatches, isLocator, isRover, numberMeaning, pad, usesVkclSpace, type Bonus, type ContestDef, type LogSetup } from "$lib/api";
 
   let {
     contests,
@@ -19,6 +19,10 @@
   } = $props();
 
   let setup = $state<LogSetup>(untrack(() => $state.snapshot(initial)) as LogSetup);
+  untrack(() => {
+    const c = contests.find((x) => x.id === setup.contest_id);
+    if (c && setup.vkcl_space == null) setup.vkcl_space = usesVkclSpace(c, setup);
+  });
   const startDate0 = new Date(setup.start);
   let startDate = $state(
     `${startDate0.getUTCFullYear()}-${pad(startDate0.getUTCMonth() + 1)}-${pad(startDate0.getUTCDate())}`,
@@ -99,6 +103,7 @@
     if (!c) return;
     startTime = c.default_start_utc;
     setup.serial_per_band = c.serial_per_band;
+    setup.vkcl_space = c.vkcl_space;
     setup.categories = Object.fromEntries(c.categories.map((f) => [f.key, f.default]));
     setup.bonus_bands = {};
     if (c.generic) {
@@ -208,6 +213,7 @@
     setup.station.callsign = setup.station.callsign.trim().toUpperCase();
     setup.station.operators = setup.station.operators.trim().toUpperCase();
     setup.sent_number = contest?.number_list ? setup.sent_number.trim().toUpperCase() : setup.sent_number.trim();
+    if (contest) setup.vkcl_space = usesVkclSpace(contest, setup);
     onsave($state.snapshot(setup) as LogSetup);
   }
 </script>
@@ -390,6 +396,17 @@
           </p>
         {/if}
       {/if}
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={!!setup.vkcl_space}
+          onchange={(e) => (setup.vkcl_space = e.currentTarget.checked)}
+        />
+        VKCL entry field selection
+      </label>
+      <p class="hint words">
+        Space skips RST sent, as in VKCL. Tab still reaches RST sent. On by default for WIA contests.
+      </p>
 
       {#if contest?.categories.length}<h3>Categories</h3>{/if}
       {#each contest?.categories ?? [] as cat (cat.key)}

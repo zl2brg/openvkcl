@@ -3,6 +3,17 @@
 All notable changes to OpenVKCL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- **Tropo** under the rotator map lays F5LEN's worldwide tropospheric
+  forecast over it, in F5LEN's colours, for a forecast time you choose (it
+  follows the current time until you do). Moving the mouse over the map adds
+  the index at that point. Used with the kind permission of Pascal, F5LEN.
+- **Hepburn** under the rotator map opens William Hepburn's tropo chart for
+  Australia and New Zealand in the browser.
+
 ## [0.9.1] - 2026-12-22
 
 ### Added

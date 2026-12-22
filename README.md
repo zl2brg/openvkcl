@@ -319,6 +319,10 @@ updates the forecast four times a day. Moving the mouse over the map adds the
 index at that point. **Hepburn** opens William Hepburn's tropo chart for
 Australia and New Zealand in the browser.
 
+The forecast is used with the kind permission of Pascal, F5LEN. OpenVKCL
+fetches it only while **Tropo** is ticked, checks for a new forecast every 30
+minutes, and keeps each file for an hour, to spare his server.
+
 Each extra copy of OpenVKCL keeps its own rotator settings, the same way it
 keeps its own radio.
 

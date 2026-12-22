@@ -79,6 +79,7 @@ pub fn run() {
             commands::rig_connect,
             commands::rig_disconnect,
             commands::rig_status,
+            commands::rig_select_transverter,
             commands::rotator_connect,
             commands::rotator_disconnect,
             commands::rotator_status,

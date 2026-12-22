@@ -3,6 +3,19 @@
 All notable changes to OpenVKCL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Microwave transverters on a radio's IF. **Radio…** → **Transverters** takes
+  the IF range and each transverter's band and offset. While one is in use,
+  the band and frequency logged are the microwave ones, and the header shows
+  the IF. The band picked on the entry line chooses the transverter, or a
+  rotary switch read through a Numato Lab USB GPIO board does, as VKCL's
+  TecTop16 and Numato DLLs did.
+- `scripts/numato-emu.py`, an emulated Numato board with a rotary switch on
+  its inputs, for trying the band switch without the hardware.
+
 ## [0.9.1] - 2026-12-22
 
 ### Added

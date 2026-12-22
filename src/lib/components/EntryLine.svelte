@@ -145,6 +145,11 @@
     });
   });
 
+  // With a manual band switch, the band shown picks the transverter in use.
+  $effect(() => {
+    api.rigSelectTransverter(band || null).catch(() => {});
+  });
+
   $effect(() => {
     if (!rigDriven) return;
     const blocked = blockedBands;

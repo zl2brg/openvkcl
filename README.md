@@ -277,6 +277,25 @@ OpenVKCL talks to the radio through one of:
 Choose **Radio…** and connect. The connection is remembered and re-established
 when the app starts.
 
+**Transverters.** For microwave transverters driven from the radio's IF, open
+**Transverters** in **Radio…**, set the IF range (144 to 148 MHz by default,
+430 to 440 for a 70 cm IF) and add each transverter with its band and offset:
+the offset is added to the radio's frequency, so 10224 MHz turns 144.100 into
+10368.100. While a transverter is in use and the radio is within the IF range,
+the band and frequency shown and logged are the microwave ones, and the header
+shows the IF beside them. Outside the IF range the radio's own frequency is
+used, so 23 cm straight from the radio still logs as 23 cm. The transverter in
+use is chosen by:
+
+- **Manual** - picking its band on the entry line.
+- **A rotary switch on a Numato Lab USB GPIO board** - each switch position
+  sets a code on the board's inputs (pin 0 the lowest bit), and each
+  transverter has the code that selects it. Turning the switch changes band at
+  once. A code with no transverter uses the radio's own frequency. Tick
+  *Inputs read low when selected* when the switch pulls the inputs to ground.
+  `scripts/numato-emu.py` emulates the board and switch on Linux and macOS for
+  trying this without the hardware.
+
 On Linux, the packaged app appears under the **Hamradio** menu where that
 submenu exists (KDE with `extra-xdg-menus`), otherwise under Internet.
 

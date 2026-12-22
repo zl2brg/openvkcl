@@ -411,7 +411,21 @@ export interface RigConfig {
   serial_port: string;
   baud: number;
   rigctld_args: string;
+  transverters: Transverter[];
+  if_low_mhz: number;
+  if_high_mhz: number;
+  band_switch: BandSwitch;
 }
+
+export interface Transverter {
+  band: string;
+  /** Added to the radio's frequency: 10224 turns a 144 MHz IF into 10368 MHz. */
+  offset_mhz: number;
+  /** Band switch position that selects this transverter. */
+  code: number | null;
+}
+
+export type BandSwitch = { kind: "manual" } | { kind: "numato"; port: string; pins: number; invert: boolean };
 
 export interface RigModel {
   id: number;
@@ -431,6 +445,11 @@ export interface RigStatus {
   mode: string | null;
   rig_mode: string | null;
   error: string | null;
+  /** The radio's own frequency when a transverter is in use. */
+  if_hz: number | null;
+  transverter: string | null;
+  switch_code: number | null;
+  switch_error: string | null;
 }
 
 export interface RotatorConfig {
@@ -573,6 +592,7 @@ export const api = {
   rigConnect: (config: RigConfig) => invoke<void>("rig_connect", { config }),
   rigDisconnect: () => invoke<void>("rig_disconnect"),
   rigStatus: () => invoke<RigStatus>("rig_status"),
+  rigSelectTransverter: (band: string | null) => invoke<void>("rig_select_transverter", { band }),
   rotatorConnect: (config: RotatorConfig) => invoke<void>("rotator_connect", { config }),
   rotatorDisconnect: () => invoke<void>("rotator_disconnect"),
   rotatorStatus: () => invoke<RotatorStatus>("rotator_status"),

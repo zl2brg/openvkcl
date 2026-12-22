@@ -450,6 +450,8 @@ export interface RigStatus {
   transverter: string | null;
   switch_code: number | null;
   switch_error: string | null;
+  /** The band the switch is set to. The entry line moves to it when the switch turns. */
+  switch_band: string | null;
 }
 
 export interface RotatorConfig {

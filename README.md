@@ -290,8 +290,10 @@ use is chosen by:
 - **Manual** - picking its band on the entry line.
 - **A rotary switch on a Numato Lab USB GPIO board** - each switch position
   sets a code on the board's inputs (pin 0 the lowest bit), and each
-  transverter has the code that selects it. Turning the switch changes band at
-  once. A code with no transverter uses the radio's own frequency. Tick
+  transverter has the code that selects it. Turning the switch moves the entry
+  line to that band at once, with or without a radio connected. A code with no
+  transverter uses the radio's own frequency. For a band the radio works
+  directly, such as 23 cm, add it with offset 0 and give it a code. Tick
   *Inputs read low when selected* when the switch pulls the inputs to ground.
   `scripts/numato-emu.py` emulates the board and switch on Linux and macOS for
   trying this without the hardware.

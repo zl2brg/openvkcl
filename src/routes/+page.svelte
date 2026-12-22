@@ -81,6 +81,7 @@
     transverter: null,
     switch_code: null,
     switch_error: null,
+    switch_band: null,
   });
   let rotator = $state<RotatorStatus>(emptyRotator());
   let clusterStatus = $state<ClusterStatus>({ connected: false, node: "", error: null });
@@ -669,6 +670,12 @@
         {/if}
       {:else}
         <span class="muted" title={rig.error ?? ""}>{rig.error ? "Radio not responding" : "No radio"}</span>
+        {#if rig.switch_code != null}
+          <span class="muted" title="Band switch code {rig.switch_code}">switch: {rig.switch_band ?? "no transverter"}</span>
+        {/if}
+        {#if rig.switch_error}
+          <span class="bad" title={rig.switch_error}>band switch</span>
+        {/if}
       {/if}
     </div>
     <Clock />

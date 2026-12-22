@@ -159,6 +159,8 @@ pub struct RigStatus {
     /// Position the band switch reads, and why it can't be read.
     pub switch_code: Option<u8>,
     pub switch_error: Option<String>,
+    /// The band the switch is set to. The entry line moves to it when the switch turns.
+    pub switch_band: Option<String>,
 }
 
 /// Which transverter is in use: the band picked by hand, or the switch position.
@@ -172,10 +174,22 @@ impl Selection {
     fn active(&self, cfg: &RigConfig) -> Option<String> {
         match cfg.band_switch {
             BandSwitch::Manual => self.manual.clone(),
-            BandSwitch::Numato { .. } => {
-                let code = self.switch.code?;
-                cfg.transverters.iter().find(|t| t.code == Some(code)).map(|t| t.band.clone())
-            }
+            BandSwitch::Numato { .. } => self.switch_band(cfg),
+        }
+    }
+
+    fn switch_band(&self, cfg: &RigConfig) -> Option<String> {
+        let code = self.switch.code?;
+        cfg.transverters.iter().find(|t| t.code == Some(code)).map(|t| bands::canonical(&t.band))
+    }
+
+    /// The band switch part of the status, with or without a radio.
+    fn status(&self, cfg: &RigConfig) -> RigStatus {
+        RigStatus {
+            switch_code: self.switch.code,
+            switch_error: self.switch.error.clone(),
+            switch_band: self.switch_band(cfg),
+            ..Default::default()
         }
     }
 }
@@ -196,8 +210,7 @@ fn tuned(cfg: &RigConfig, sel: &Selection, hz: u64, rig_mode: String) -> RigStat
         error: None,
         if_hz: xvtr.map(|_| hz),
         transverter: xvtr.map(|t| bands::canonical(&t.band)),
-        switch_code: sel.switch.code,
-        switch_error: sel.switch.error.clone(),
+        ..sel.status(cfg)
     }
 }
 
@@ -352,9 +365,7 @@ async fn run(
             Some((hz, rig_mode)) => tuned(&cfg, &sel, *hz, rig_mode.clone()),
             None => RigStatus {
                 connected: true,
-                switch_code: sel.switch.code,
-                switch_error: sel.switch.error.clone(),
-                ..Default::default()
+                ..sel.status(&cfg)
             },
         };
         publish(&app, &shared, status);
@@ -406,21 +417,28 @@ async fn run(
             }
             Err(e) => e,
         };
-        let sel = selection.lock().unwrap().clone();
-        publish(
-            &app,
-            &shared,
-            RigStatus {
-                error: Some(error),
-                switch_code: sel.switch.code,
-                switch_error: sel.switch.error,
-                ..Default::default()
-            },
-        );
-        tokio::select! {
-            _ = tokio::time::sleep(Duration::from_secs(2)) => {}
-            _ = reselect.notified() => {}
+        // The band switch still works while the radio is away.
+        let retry = tokio::time::Instant::now() + Duration::from_secs(2);
+        loop {
+            let status = RigStatus {
+                error: Some(error.clone()),
+                ..selection.lock().unwrap().status(&cfg)
+            };
+            publish(&app, &shared, status);
+            tokio::select! {
+                _ = tokio::time::sleep_until(retry) => break,
+                _ = reselect.notified() => {}
+            }
         }
+    }
+}
+
+/// No radio, only a band switch: report each position it turns to.
+async fn switch_only(app: AppHandle, cfg: RigConfig, shared: Arc<Mutex<RigStatus>>, selection: Arc<Mutex<Selection>>, reselect: Arc<Notify>) {
+    loop {
+        let status = selection.lock().unwrap().status(&cfg);
+        publish(&app, &shared, status);
+        reselect.notified().await;
     }
 }
 
@@ -428,26 +446,33 @@ impl Rig {
     pub fn start(&self, app: AppHandle, cfg: RigConfig) {
         self.stop(&app);
         *self.kind.lock().unwrap() = cfg.kind;
+        let shared = self.status.clone();
+        let switch = match &cfg.band_switch {
+            BandSwitch::Numato { port, pins, invert } if !port.is_empty() => {
+                let selection = Arc::clone(&self.selection);
+                let reselect = Arc::clone(&self.reselect);
+                let changed = Arc::new(move |reading: numato::Reading| {
+                    selection.lock().unwrap().switch = reading;
+                    reselect.notify_one();
+                });
+                let poll = Duration::from_millis(200);
+                Some(numato::Reader::start(port.clone(), *pins, *invert, poll, changed))
+            }
+            _ => None,
+        };
+        let has_switch = switch.is_some();
+        *self.switch.lock().unwrap() = switch;
         if cfg.kind == RigKind::None {
+            if has_switch {
+                let task = switch_only(app, cfg, shared, Arc::clone(&self.selection), Arc::clone(&self.reselect));
+                *self.task.lock().unwrap() = Some(tauri::async_runtime::spawn(task));
+            }
             return;
         }
-        let shared = self.status.clone();
         let (tx, rx) = mpsc::unbounded_channel();
         *self.outbox.lock().unwrap() = Some(tx);
         let process = hamlib::Process::default();
         *self.rigctld.lock().unwrap() = process.clone();
-        if let BandSwitch::Numato { port, pins, invert } = &cfg.band_switch
-            && !port.is_empty()
-        {
-            let selection = Arc::clone(&self.selection);
-            let reselect = Arc::clone(&self.reselect);
-            let changed = Arc::new(move |reading: numato::Reading| {
-                selection.lock().unwrap().switch = reading;
-                reselect.notify_one();
-            });
-            let poll = Duration::from_millis(200);
-            *self.switch.lock().unwrap() = Some(numato::Reader::start(port.clone(), *pins, *invert, poll, changed));
-        }
         let handle = tauri::async_runtime::spawn(run(
             app,
             cfg,
@@ -541,7 +566,12 @@ mod tests {
         assert_eq!(status.band.as_deref(), Some("2.3G"));
         assert_eq!(status.freq_hz, Some(2_403_000_000));
         assert_eq!(status.if_hz, Some(145_000_000));
+        // With no radio, the switch still names its band.
+        assert_eq!(sel.status(&cfg).switch_band.as_deref(), Some("2.3G"));
+        sel.switch.code = Some(4);
+        assert_eq!(sel.status(&cfg).switch_band.as_deref(), Some("10G"));
         sel.switch.code = Some(9);
+        assert_eq!(sel.status(&cfg).switch_band, None);
         assert_eq!(tuned(&cfg, &sel, 145_000_000, "USB".into()).band.as_deref(), Some("2m"));
         cfg.band_switch = BandSwitch::Manual;
         assert_eq!(tuned(&cfg, &sel, 144_100_000, "CW".into()).band.as_deref(), Some("10G"));

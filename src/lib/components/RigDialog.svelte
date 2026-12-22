@@ -293,98 +293,96 @@
         <p class="hint">Start FLRig and configure your radio in it; OpenVKCL reads the frequency and mode over XML-RPC.</p>
       {/if}
     {/if}
-    {#if config.kind !== "none"}
-      <details class="xvtr" open={config.transverters.length > 0}>
-        <summary>Transverters</summary>
-        <p class="hint">
-          While a transverter is in use and the radio is within the IF range, the band and frequency logged are the
-          radio's frequency plus the offset. Outside the IF range (23 cm straight from the radio, say) the radio's own
-          frequency is used.
-        </p>
-        <div class="if">
-          <label>IF from (MHz) <input type="number" bind:value={config.if_low_mhz} step="1" /></label>
-          <label>to (MHz) <input type="number" bind:value={config.if_high_mhz} step="1" /></label>
-        </div>
-        {#if config.transverters.length}
-          <table>
-            <thead>
+    <details class="xvtr" open={config.transverters.length > 0}>
+      <summary>Transverters</summary>
+      <p class="hint">
+        While a transverter is in use and the radio is within the IF range, the band and frequency logged are the
+        radio's frequency plus the offset. Outside the IF range (23 cm straight from the radio, say) the radio's own
+        frequency is used.
+      </p>
+      <div class="if">
+        <label>IF from (MHz) <input type="number" bind:value={config.if_low_mhz} step="1" /></label>
+        <label>to (MHz) <input type="number" bind:value={config.if_high_mhz} step="1" /></label>
+      </div>
+      {#if config.transverters.length}
+        <table>
+          <thead>
+            <tr>
+              <th>Band</th>
+              <th>Offset (MHz)</th>
+              {#if config.band_switch.kind === "numato"}<th title="Band switch code that selects it">Code</th>{/if}
+              <th>IF {fmtMhz(config.if_low_mhz)} becomes</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each config.transverters as t, i (i)}
               <tr>
-                <th>Band</th>
-                <th>Offset (MHz)</th>
-                {#if config.band_switch.kind === "numato"}<th title="Band switch code that selects it">Code</th>{/if}
-                <th>IF {fmtMhz(config.if_low_mhz)} becomes</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each config.transverters as t, i (i)}
-                <tr>
+                <td>
+                  <select bind:value={t.band} onchange={() => suggestOffset(i)}>
+                    {#each microwave as [b] (b)}
+                      <option value={b}>{b}</option>
+                    {/each}
+                    {#if !microwave.some(([b]) => b === t.band)}
+                      <option value={t.band}>{t.band}</option>
+                    {/if}
+                  </select>
+                </td>
+                <td><input class="mono" type="number" bind:value={t.offset_mhz} step="0.001" /></td>
+                {#if config.band_switch.kind === "numato"}
                   <td>
-                    <select bind:value={t.band} onchange={() => suggestOffset(i)}>
-                      {#each microwave as [b] (b)}
-                        <option value={b}>{b}</option>
-                      {/each}
-                      {#if !microwave.some(([b]) => b === t.band)}
-                        <option value={t.band}>{t.band}</option>
-                      {/if}
-                    </select>
+                    <input class="mono code" type="number" min="0" max="255" value={t.code ?? ""} onchange={(e) => codeChanged(i, e)} />
                   </td>
-                  <td><input class="mono" type="number" bind:value={t.offset_mhz} step="0.001" /></td>
-                  {#if config.band_switch.kind === "numato"}
-                    <td>
-                      <input class="mono code" type="number" min="0" max="255" value={t.code ?? ""} onchange={(e) => codeChanged(i, e)} />
-                    </td>
-                  {/if}
-                  <td class="mono muted">{fmtMhz(config.if_low_mhz + t.offset_mhz)} MHz</td>
-                  <td><button onclick={() => config.transverters.splice(i, 1)} title="Remove this transverter">✕</button></td>
-                </tr>
+                {/if}
+                <td class="mono muted">{fmtMhz(config.if_low_mhz + t.offset_mhz)} MHz</td>
+                <td><button onclick={() => config.transverters.splice(i, 1)} title="Remove this transverter">✕</button></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+      <button class="refresh" onclick={addTransverter}>Add transverter</button>
+      <label>
+        Band switch
+        <select value={config.band_switch.kind} onchange={switchKindChanged}>
+          <option value="manual">Manual: the band picked on the entry line</option>
+          <option value="numato">Rotary switch on a Numato USB GPIO board</option>
+        </select>
+      </label>
+      {#if config.band_switch.kind === "numato"}
+        <div class="row">
+          <label>
+            GPIO board port
+            <input class="mono" list="gpio-ports" bind:value={config.band_switch.port} placeholder="/dev/ttyACM0 or COM4" />
+            <datalist id="gpio-ports">
+              {#each ports as p (p.path)}
+                <option value={p.path}>{p.label}</option>
               {/each}
-            </tbody>
-          </table>
-        {/if}
-        <button class="refresh" onclick={addTransverter}>Add transverter</button>
-        <label>
-          Band switch
-          <select value={config.band_switch.kind} onchange={switchKindChanged}>
-            <option value="manual">Manual: the band picked on the entry line</option>
-            <option value="numato">Rotary switch on a Numato USB GPIO board</option>
-          </select>
-        </label>
-        {#if config.band_switch.kind === "numato"}
-          <div class="row">
-            <label>
-              GPIO board port
-              <input class="mono" list="gpio-ports" bind:value={config.band_switch.port} placeholder="/dev/ttyACM0 or COM4" />
-              <datalist id="gpio-ports">
-                {#each ports as p (p.path)}
-                  <option value={p.path}>{p.label}</option>
-                {/each}
-              </datalist>
-            </label>
-            <button class="refresh" onclick={refreshPorts} title="Look for serial ports again">Refresh</button>
-          </div>
-          <div class="row">
-            <label>
-              Input pins
-              <input type="number" bind:value={config.band_switch.pins} min="1" max="8" />
-            </label>
-            <label class="check">
-              <input type="checkbox" bind:checked={config.band_switch.invert} />
-              Inputs read low when selected
-            </label>
-          </div>
-          <p class="hint">
-            The switch code is the input pins read as a binary number, pin 0 the lowest bit. A code with no
-            transverter, or no code at all, uses the radio's own frequency.
-            {#if status.switch_error}
-              <span class="bad">{status.switch_error}</span>
-            {:else if status.switch_code != null}
-              The switch reads code <b>{status.switch_code}</b>.
-            {/if}
-          </p>
-        {/if}
-      </details>
-    {/if}
+            </datalist>
+          </label>
+          <button class="refresh" onclick={refreshPorts} title="Look for serial ports again">Refresh</button>
+        </div>
+        <div class="row">
+          <label>
+            Input pins
+            <input type="number" bind:value={config.band_switch.pins} min="1" max="8" />
+          </label>
+          <label class="check">
+            <input type="checkbox" bind:checked={config.band_switch.invert} />
+            Inputs read low when selected
+          </label>
+        </div>
+        <p class="hint">
+          The switch code is the input pins read as a binary number, pin 0 the lowest bit. A code with no
+          transverter, or no code at all, uses the radio's own frequency.
+          {#if status.switch_error}
+            <span class="bad">{status.switch_error}</span>
+          {:else if status.switch_code != null}
+            The switch reads code <b>{status.switch_code}</b>.
+          {/if}
+        </p>
+      {/if}
+    </details>
     <p class="status">
       Status:
       {#if status.connected && status.freq_hz == null}
@@ -405,7 +403,7 @@
   {#snippet footer()}
     <button onclick={onclose}>Close</button>
     <button class="primary" onclick={() => onconnect($state.snapshot(config) as RigConfig)}>
-      {config.kind === "none" ? "Disconnect" : "Connect"}
+      {config.kind !== "none" ? "Connect" : config.band_switch.kind === "numato" ? "Save" : "Disconnect"}
     </button>
   {/snippet}
 </Modal>

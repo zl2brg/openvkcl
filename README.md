@@ -311,6 +311,14 @@ locator is missing, the numeric controls and a compass needle still work.
 Coastlines are from [Natural Earth](https://www.naturalearthdata.com/)
 (public domain), with the most detail for Australia and New Zealand.
 
+Tick **Tropo** under the map to lay
+[F5LEN's tropospheric forecast](https://tropo.f5len.org/WW/) over it: the
+average refractive index, in F5LEN's colours, for the forecast time chosen
+beside it (UTC; it follows the current time until you choose one). F5LEN
+updates the forecast four times a day. Moving the mouse over the map adds the
+index at that point. **Hepburn** opens William Hepburn's tropo chart for
+Australia and New Zealand in the browser.
+
 Each extra copy of OpenVKCL keeps its own rotator settings, the same way it
 keeps its own radio.
 

@@ -14,7 +14,7 @@ use crate::rotator::{Rotator, RotatorConfig, RotatorStatus};
 use crate::scp::{self, Scp, ScpMatches};
 use crate::settings::Settings;
 use crate::store::Store;
-use crate::{callsign, geo, modes, rotator_window};
+use crate::{callsign, geo, modes, rotator_window, tropo};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -105,6 +105,7 @@ pub struct AppState {
     pub rig: Arc<Rig>,
     pub rotator: Arc<Rotator>,
     pub rotator_place: rotator_window::Placement,
+    pub tropo: tropo::Tropo,
     pub scp: Mutex<Scp>,
     pub scp_path: PathBuf,
     pub cty: Arc<Mutex<Cty>>,
@@ -135,6 +136,7 @@ impl AppState {
             rig: Arc::new(Rig::default()),
             rotator: Arc::new(Rotator::default()),
             rotator_place: rotator_window::Placement::load(files_dir),
+            tropo: tropo::Tropo::default(),
             scp: Mutex::new(Scp::load(&scp_path)),
             scp_path,
             cty: Arc::new(Mutex::new(Cty::load(&cty_path))),
@@ -1090,6 +1092,18 @@ pub async fn rotator_window_open(app: AppHandle, focus: bool) -> CmdResult<()> {
 #[tauri::command]
 pub async fn rotator_window_close(app: AppHandle) {
     rotator_window::close(&app);
+}
+
+#[tauri::command]
+pub async fn tropo_steps(state: State<'_, AppState>) -> CmdResult<Vec<tropo::Step>> {
+    state.tropo.steps().await
+}
+
+/// Sent as raw bytes: a grid is about 3 MB, too big to pass as JSON numbers.
+#[tauri::command]
+pub async fn tropo_grid(state: State<'_, AppState>, file: String) -> CmdResult<tauri::ipc::Response> {
+    let grid = state.tropo.grid(&file).await?;
+    Ok(tauri::ipc::Response::new(grid.as_ref().clone()))
 }
 
 /// Latitude and longitude of a locator's centre, for the rotator map.

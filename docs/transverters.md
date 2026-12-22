@@ -228,7 +228,14 @@ It prints the code read, or the error.
 
 ## Shared logs
 
-On a shared log, each station holds one band. The microwave position holds whichever band its switch (or entry line) is on, and moves its claim as the band changes. The usual shared-log rules apply: the switch can't move the entry line onto a band another station holds. If the 2 m station holds 2m, the microwave position's 145 MHz IF is never logged as 2m, because a transverter is in use.
+The microwave position can be the host or a client. The radio, the transverters and the band switch are all handled on that computer; the host just receives contacts on the microwave band at the microwave frequency, as from any other station.
+
+On a shared log, each station holds one band. The microwave position holds whichever band its switch (or entry line) is on, and moves its claim as the band changes. The usual shared-log rules apply:
+
+- The switch can't move the entry line onto a band another station holds. The entry line stays where it was and shows that the band is in use.
+- If the 2 m station holds 2m, the microwave position's 145 MHz IF is never logged as 2m, because a transverter is in use.
+- A client can edit or delete only contacts on the band it holds now. To correct a 10 GHz contact after moving on to 24 GHz, turn the switch back to 10 GHz first.
+- If the host can't be reached, a client keeps its contacts and band changes and sends them in order when the host is back.
 
 ## Coming from VKCL
 

@@ -439,6 +439,13 @@ export interface RotatorConfig {
   port: number;
 }
 
+/** One F5LEN tropo forecast time. */
+export interface TropoStep {
+  file: string;
+  /** Valid time, UTC. */
+  time: string;
+}
+
 export interface RotatorContext {
   station: string;
   call: string;
@@ -581,6 +588,8 @@ export const api = {
   rotatorStop: () => invoke<void>("rotator_stop"),
   rotatorWindowOpen: (focus: boolean) => invoke<void>("rotator_window_open", { focus }),
   rotatorWindowClose: () => invoke<void>("rotator_window_close"),
+  tropoSteps: () => invoke<TropoStep[]>("tropo_steps"),
+  tropoGrid: (file: string) => invoke<ArrayBuffer>("tropo_grid", { file }),
   locatorCenter: (locator: string) => invoke<[number, number] | null>("locator_center", { locator }),
   rigModels: () => invoke<RigModel[]>("rig_models"),
   flexDiscover: () => invoke<FlexRadio[]>("flex_discover"),

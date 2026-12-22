@@ -18,6 +18,7 @@ mod rotator_window;
 mod scp;
 mod settings;
 mod store;
+mod tropo;
 
 use commands::AppState;
 use tauri::Manager;
@@ -87,6 +88,8 @@ pub fn run() {
             commands::rotator_stop,
             commands::rotator_window_open,
             commands::rotator_window_close,
+            commands::tropo_steps,
+            commands::tropo_grid,
             commands::locator_center,
             commands::rig_models,
             commands::flex_discover,

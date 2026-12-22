@@ -1,5 +1,18 @@
 <script lang="ts">
-  import { api, errorText, type RotatorStatus } from "$lib/api";
+  import { openUrl } from "@tauri-apps/plugin-opener";
+  import { api, errorText, type RotatorStatus, type TropoStep } from "$lib/api";
+  import {
+    destination,
+    HEPBURN_AU,
+    readGrid,
+    renderTropo,
+    sample,
+    TROPO_GRADIENT,
+    TROPO_MAX,
+    TROPO_MIN,
+    TROPO_SOURCE,
+    type Grid,
+  } from "$lib/tropo";
   import worldmap from "$lib/worldmap.json";
 
   let {
@@ -27,6 +40,9 @@
   /** Distance from the station to the edge of the map, at each zoom step. */
   const RANGES_KM = [50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000, 20000];
   const RANGE_KEY = "openvkcl.rotator.range";
+  const TROPO_KEY = "openvkcl.rotator.tropo";
+  /** The forecast list is refreshed this often while the overlay is on; F5LEN updates four times a day. */
+  const TROPO_REFRESH_MS = 30 * 60_000;
   /** Near the antipode the projection spreads one point around the whole rim, so land beyond this is pulled in to it. */
   const MAX_C = 178 * RAD;
 
@@ -88,7 +104,7 @@
   let station = $state<[number, number] | null>(null);
   let stationBad = $state(false);
   let remote = $state<[number, number] | null>(null);
-  let hover = $state<{ az: number; km: number } | null>(null);
+  let hover = $state<{ az: number; km: number; n: number | null } | null>(null);
   let mapEl: SVGSVGElement | undefined = $state();
   let wrapEl: HTMLDivElement | undefined = $state();
 
@@ -196,6 +212,92 @@
   let borderPath = $derived(pathOf(BORDERS, false));
   let remoteXy = $derived(project && remote ? project(remote[0], remote[1]) : null);
 
+  let tropoOn = $state(savedTropo());
+  let steps = $state<TropoStep[]>([]);
+  let stepFile = $state("");
+  /** Until a time is chosen, the forecast follows the current time. */
+  let stepChosen = $state(false);
+  let grid = $state.raw<Grid | null>(null);
+  let tropoImage = $state("");
+  let tropoNote = $state("");
+
+  function savedTropo(): boolean {
+    try {
+      return localStorage.getItem(TROPO_KEY) === "on";
+    } catch {
+      return false;
+    }
+  }
+  $effect(() => {
+    try {
+      localStorage.setItem(TROPO_KEY, tropoOn ? "on" : "off");
+    } catch {
+      // Not stored: the choice lasts until the app closes.
+    }
+  });
+
+  /** The latest forecast already valid, or the first if none is yet. */
+  function currentStep(list: TropoStep[]): string {
+    const now = Date.now();
+    let pick = list[0]?.file ?? "";
+    for (const s of list) if (new Date(s.time).getTime() <= now) pick = s.file;
+    return pick;
+  }
+
+  async function loadSteps() {
+    try {
+      const list = await api.tropoSteps();
+      steps = list;
+      if (!stepChosen || !list.some((s) => s.file === stepFile)) {
+        stepChosen = false;
+        stepFile = currentStep(list);
+      }
+    } catch (e) {
+      tropoNote = errorText(e);
+    }
+  }
+
+  $effect(() => {
+    if (!tropoOn) return;
+    loadSteps();
+    const timer = setInterval(loadSteps, TROPO_REFRESH_MS);
+    return () => clearInterval(timer);
+  });
+
+  $effect(() => {
+    const file = stepFile;
+    grid = null;
+    if (!tropoOn || !file) return;
+    tropoNote = "Loading the tropo forecast…";
+    api.tropoGrid(file).then(
+      (buf) => {
+        if (file !== stepFile) return;
+        grid = readGrid(buf);
+        tropoNote = "";
+      },
+      (e) => {
+        if (file === stepFile) tropoNote = errorText(e);
+      },
+    );
+  });
+
+  // Redrawn once zooming pauses: each drawing takes a noticeable fraction of a second.
+  $effect(() => {
+    if (!tropoOn || !grid || !station) {
+      tropoImage = "";
+      return;
+    }
+    const [g, at, km] = [grid, station, rangeKm];
+    const timer = setTimeout(() => (tropoImage = renderTropo(g, at[0], at[1], km, W * 2)), 120);
+    return () => clearTimeout(timer);
+  });
+
+  function stepText(s: TropoStep): string {
+    const d = new Date(s.time);
+    const day = d.toLocaleDateString("en-AU", { weekday: "short", timeZone: "UTC" });
+    return `${day} ${String(d.getUTCHours()).padStart(2, "0")}Z`;
+  }
+
   function azText(az: number | null): string {
     return az == null ? "—" : `${az.toFixed(0)}°`;
   }
@@ -226,13 +328,19 @@
   }
 
   /** Heading and distance from the station to a point under the mouse. */
-  function aim(e: MouseEvent): { az: number; km: number } | null {
+  function aim(e: MouseEvent): { az: number; km: number; n: number | null } | null {
     const m = mapEl?.getScreenCTM();
     if (!m) return null;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     const dx = p.x - HALF;
     const dy = HALF - p.y;
-    return { az: (Math.atan2(dx, dy) / RAD + 360) % 360, km: (Math.hypot(dx, dy) / HALF) * rangeKm };
+    const km = (Math.hypot(dx, dy) / HALF) * rangeKm;
+    let n: number | null = null;
+    if (tropoOn && grid && station && km <= Math.PI * EARTH_KM) {
+      const [lat, lon] = destination(station[0], station[1], Math.atan2(dx, dy), km / EARTH_KM);
+      n = sample(grid, lat, lon);
+    }
+    return { az: (Math.atan2(dx, dy) / RAD + 360) % 360, km, n };
   }
 
   async function clickMap(e: MouseEvent) {
@@ -329,6 +437,10 @@
         <rect width={W} height={W} class="sea" />
         {#if station}
           <path d={landPath} class="land" />
+          {#if tropoImage}
+            <image href={tropoImage} width={W} height={W} />
+            <path d={landPath} class="coast" />
+          {/if}
           <path d={borderPath} class="border" />
           <circle cx={HALF} cy={HALF} r={HALF / 2} class="ring" />
           <circle cx={HALF} cy={HALF} r={HALF} class="ring" />
@@ -358,10 +470,45 @@
       <span class="muted" title="Distance from the station to the edge of the map">{kmText(rangeKm)}</span>
       {#if hover}
         <span class="mono hover">
-          {azText(hover.az)}{hover.km <= Math.PI * EARTH_KM ? `, ${kmText(hover.km)}` : ""}
+          {azText(hover.az)}{hover.km <= Math.PI * EARTH_KM ? `, ${kmText(hover.km)}` : ""}{hover.n != null
+            ? `, N ${hover.n.toFixed(0)}`
+            : ""}
         </span>
       {/if}
     </div>
+    <div class="tropo">
+      <label title="F5LEN's tropospheric forecast: average refractive index">
+        <input type="checkbox" bind:checked={tropoOn} /> Tropo
+      </label>
+      {#if tropoOn && steps.length}
+        <select
+          bind:value={stepFile}
+          onchange={() => (stepChosen = true)}
+          title="Forecast time (UTC)"
+        >
+          {#each steps as s (s.file)}
+            <option value={s.file}>{stepText(s)}</option>
+          {/each}
+        </select>
+      {/if}
+      <span class="links">
+        {#if tropoOn}
+          <a href={TROPO_SOURCE} onclick={(e) => (e.preventDefault(), openUrl(TROPO_SOURCE))}>F5LEN</a>
+        {/if}
+        <a href={HEPBURN_AU} onclick={(e) => (e.preventDefault(), openUrl(HEPBURN_AU))} title="Hepburn tropo chart for Australia and New Zealand, in the browser">Hepburn</a>
+      </span>
+    </div>
+    {#if tropoOn}
+      {#if tropoNote}
+        <p class="note">{tropoNote}</p>
+      {:else if grid}
+        <div class="legend" title="Average refractive index, as on F5LEN's map">
+          <span class="mono">{TROPO_MIN}</span>
+          <span class="bar" style:background={TROPO_GRADIENT}></span>
+          <span class="mono">{TROPO_MAX}</span>
+        </div>
+      {/if}
+    {/if}
   {/if}
 </section>
 
@@ -420,6 +567,44 @@
   .land {
     fill: color-mix(in srgb, var(--ok) 28%, var(--panel));
     fill-rule: evenodd;
+  }
+  .coast {
+    fill: none;
+    stroke: color-mix(in srgb, var(--fg) 45%, transparent);
+    stroke-width: 0.5;
+  }
+  .tropo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 0.8rem;
+  }
+  .tropo label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .tropo select {
+    font-size: 0.8rem;
+  }
+  .links {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+  }
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+  .legend .bar {
+    flex: 1;
+    height: 8px;
+    border-radius: 2px;
   }
   .border {
     fill: none;

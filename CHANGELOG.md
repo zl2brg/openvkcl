@@ -3,7 +3,7 @@
 All notable changes to OpenVKCL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.9.2] - 2026-12-23
 
 ### Added
 
@@ -13,6 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the index at that point. Used with the kind permission of Pascal, F5LEN.
 - **Hepburn** under the rotator map opens William Hepburn's tropo chart for
   Australia and New Zealand in the browser.
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- [@zl2brg](https://github.com/zl2brg) — the tropo forecast overlay and the
+  Hepburn link
 
 ## [0.9.1] - 2026-12-22
 

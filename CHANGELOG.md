@@ -29,6 +29,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   table (dupes, invalid contacts, or bands scored together), and lists bands
   in band order.
 
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- [@zl2brg](https://github.com/zl2brg) — PstRotator control, the rotator
+  window and its world map, and the PstRotator emulator
+
 ## [0.9.0] - 2026-12-21
 
 ### Added

@@ -12,7 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the band and frequency logged are the microwave ones, and the header shows
   the IF. The band picked on the entry line chooses the transverter, or a
   rotary switch read through a Numato Lab USB GPIO board does, as VKCL's
-  TecTop16 and Numato DLLs did.
+  TecTop16 and Numato DLLs did. Turning the switch moves the entry line to
+  that band, with or without a radio connected. See
+  [Transverters and the band switch](docs/transverters.md).
 - `scripts/numato-emu.py`, an emulated Numato board with a rotary switch on
   its inputs, for trying the band switch without the hardware.
 

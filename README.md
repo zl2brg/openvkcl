@@ -298,6 +298,10 @@ use is chosen by:
   `scripts/numato-emu.py` emulates the board and switch on Linux and macOS for
   trying this without the hardware.
 
+[Transverters and the band switch](docs/transverters.md) has step-by-step
+set-ups (one transverter by hand, a microwave position on a rotary switch, a
+70 cm IF), working out offsets, wiring the switch, and troubleshooting.
+
 On Linux, the packaged app appears under the **Hamradio** menu where that
 submenu exists (KDE with `extra-xdg-menus`), otherwise under Internet.
 
@@ -346,6 +350,8 @@ How the distance-scored contests turn a locator pair into points is
 described in [Radial distance scoring](docs/radial-distance-scoring.md).
 The other contests award fixed points. How several radios share one log is
 described in [Several radios, one log](docs/multi-station-logging.md).
+Transverter offsets and the rotary band switch are described in
+[Transverters and the band switch](docs/transverters.md).
 
 Contest rules live in TOML files in [`src-tauri/contests`](src-tauri/contests)
 and are built into the app. To change a rule without rebuilding, or to add a

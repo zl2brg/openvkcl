@@ -3,20 +3,33 @@
 All notable changes to OpenVKCL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.9.3] - 2026-12-27
 
 ### Added
 
 - Microwave transverters on a radio's IF. **Radio…** → **Transverters** takes
-  the IF range and each transverter's band and offset. While one is in use,
-  the band and frequency logged are the microwave ones, and the header shows
-  the IF. The band picked on the entry line chooses the transverter, or a
-  rotary switch read through a Numato Lab USB GPIO board does, as VKCL's
-  TecTop16 and Numato DLLs did. Turning the switch moves the entry line to
-  that band, with or without a radio connected. See
+  the IF range (144 to 148 MHz unless you change it) and each transverter's
+  band and offset. While one is in use and the radio is inside that range,
+  the band and frequency shown and logged are the microwave ones, and the
+  header shows the IF beside them. Outside the range the radio's own
+  frequency is used, so 23 cm straight from the radio still logs as 23 cm.
+  The band picked on the entry line chooses the transverter, or a rotary
+  switch read through a Numato Lab USB GPIO board does. Turning the switch
+  moves the entry line to that band, with or without a radio connected.
+  A transverter whose local oscillator is above the band is not supported,
+  and neither is a TecTop16 board. The generic contest has no microwave
+  bands, so the switch cannot move the entry line onto one there. See
   [Transverters and the band switch](docs/transverters.md).
 - `scripts/numato-emu.py`, an emulated Numato board with a rotary switch on
-  its inputs, for trying the band switch without the hardware.
+  its inputs, for trying the band switch without the hardware. It runs on
+  Linux and macOS.
+
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- [@zl2brg](https://github.com/zl2brg) — microwave transverters and the
+  Numato band switch
 
 ## [0.9.2] - 2026-12-23
 

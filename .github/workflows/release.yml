@@ -1,12 +1,11 @@
 name: Release
 
-# Push a tag like v.0.9.2_transverter to build that version's installers for all three
+# Push a tag like v0.3.0 to build that version's installers for all three
 # platforms and attach them to the tag's GitHub release (a draft unless you've
-# already created it). Running it manually uses the version in tauri.conf.json
-# and publishes to the corresponding transverter release.
+# already created it). Running it manually uses the version in tauri.conf.json.
 on:
   push:
-    tags: ["v*_transverter"]
+    tags: ["v*"]
   workflow_dispatch:
 
 jobs:
@@ -56,9 +55,7 @@ jobs:
         run: |
           node -e '
             const fs = require("fs");
-            const match = /^v\.?(\d+\.\d+\.\d+)_transverter$/.exec(process.env.VERSION);
-            if (!match) throw new Error(`Unsupported release tag: ${process.env.VERSION}`);
-            const v = match[1];
+            const v = process.env.VERSION.replace(/^v/, "");
             for (const f of ["package.json", "src-tauri/tauri.conf.json"]) {
               const j = JSON.parse(fs.readFileSync(f, "utf8"));
               j.version = v;
@@ -87,8 +84,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v.__VERSION___transverter' }}
-          releaseName: OpenVKCL ${{ github.ref_type == 'tag' && github.ref_name || 'v.__VERSION___transverter' }}
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
+          releaseName: OpenVKCL ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
           releaseBody: Installers for Windows, Linux and macOS.
           releaseDraft: true
           prerelease: false

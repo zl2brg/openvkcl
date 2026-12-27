@@ -33,7 +33,7 @@ When a transverter is in use and the radio is inside the IF range:
 frequency on the air = radio frequency + offset
 ```
 
-The band shown and logged is the transverter's band. The header shows the microwave frequency, with the IF beside it (`IF 144.100`). Cabrillo and ADIF get the microwave band and frequency.
+The band shown and logged is the transverter's band. The header shows the microwave frequency in kHz, with the IF beside it (`IF 144,100.00`). Cabrillo and ADIF get the microwave band and frequency.
 
 When the radio is outside the IF range, its own frequency is used, whatever transverter is selected. That is what lets 23 cm come straight from the radio on the same position.
 
@@ -89,7 +89,7 @@ A portable 10 GHz station: an IC-705 on 2 m as the IF for a 10 GHz transverter.
 1. **Radio…**: connect the IC-705 through Hamlib.
 2. **Transverters**: IF 144 to 148. **Add transverter**, band **10G**, offset **10224**.
 3. **Band switch**: Manual. **Connect**.
-4. On the entry line, pick **10G**. With the radio on 144.100, the header shows 10368.100 kHz and `IF 144.100`, and contacts are logged on 10G at 10368.100 MHz.
+4. On the entry line, pick **10G**. With the radio on 144.100, the header shows `10,368,100.00 kHz` and `IF 144,100.00`, and contacts are logged on 10G at 10368.100 MHz.
 5. To work 2 m with the same radio, pick **2m** on the entry line. The transverter is no longer in use and the radio's own frequency is logged.
 
 With **Follow radio** ticked, the entry line stays on 10G while the radio is in the IF range, because the radio is reported as being on 10G.
@@ -216,7 +216,7 @@ rigctld -m 1                    # the dummy radio, left running
 rigctl -m 2 F 144100000         # tune it, from another terminal
 ```
 
-In **Radio…**, choose **Hamlib rigctld already running** (127.0.0.1, port 4532) and **Connect**. With the switch on a transverter, the header shows e.g. 10368.100 kHz and `IF 144.100`. Tune the dummy radio to `1296200000` to see 23 cm pass straight through.
+In **Radio…**, choose **Hamlib rigctld already running** (127.0.0.1, port 4532) and **Connect**. With the switch on a transverter, the header shows e.g. `10,368,100.00 kHz` and `IF 144,100.00`. Tune the dummy radio to `1296200000` to see 23 cm pass straight through.
 
 To check that OpenVKCL can read a board or the emulator, run this from `src-tauri`:
 
@@ -249,7 +249,7 @@ VKCL read the band switch through a TecTop16 IO or Numato board, with a DLL for 
 
 | Symptom | Likely cause |
 | --- | --- |
-| The header shows the IF (144.100) and the band is 2m | No transverter is in use. With Manual, pick the microwave band on the entry line. With Numato, check the switch's code has a row. |
+| The header shows the IF (`144,100.00 kHz`) and the band is 2m | No transverter is in use. With Manual, pick the microwave band on the entry line. With Numato, check the switch's code has a row. |
 | The band changes but the frequency stays on the IF | The radio is outside the IF range. Check **IF from** and **to**. |
 | The frequency is wrong by a fixed amount | The offset. Recalculate it from the transverter's LO, or measure it against a beacon. |
 | Turning the switch doesn't change the entry line | The contest doesn't have that band (the *generic* contest stops at 70 cm), another station on a shared log holds it, or the code has no row. |

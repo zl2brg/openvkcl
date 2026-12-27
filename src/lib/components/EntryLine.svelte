@@ -145,6 +145,20 @@
     });
   });
 
+  // With a manual band switch, the band shown picks the transverter in use.
+  $effect(() => {
+    api.rigSelectTransverter(band || null).catch(() => {});
+  });
+
+  // A rotary band switch moves the entry line when it turns, radio or not.
+  let switchBand: string | null = null;
+  $effect(() => {
+    const turned = rig.switch_band;
+    if (turned === switchBand) return;
+    switchBand = turned;
+    if (turned && contest.bands.includes(turned) && !untrack(() => blockedBands).includes(turned)) band = turned;
+  });
+
   $effect(() => {
     if (!rigDriven) return;
     const blocked = blockedBands;

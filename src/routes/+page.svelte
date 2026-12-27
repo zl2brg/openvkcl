@@ -70,7 +70,19 @@
   // needn't track each of what can be tens of thousands of rows.
   let view = $state.raw<LogView | null>(null);
   let logVersion = $state(0);
-  let rig = $state<RigStatus>({ connected: false, freq_hz: null, band: null, mode: null, rig_mode: null, error: null });
+  let rig = $state<RigStatus>({
+    connected: false,
+    freq_hz: null,
+    band: null,
+    mode: null,
+    rig_mode: null,
+    error: null,
+    if_hz: null,
+    transverter: null,
+    switch_code: null,
+    switch_error: null,
+    switch_band: null,
+  });
   let rotator = $state<RotatorStatus>(emptyRotator());
   let clusterStatus = $state<ClusterStatus>({ connected: false, node: "", error: null });
   /** Recent DX cluster spots, oldest first: the last two hours, as the backend keeps. */
@@ -648,8 +660,22 @@
         <span class="mono">{formatFreq(rig.freq_hz)} kHz</span>
         <span>{rig.rig_mode ?? ""}</span>
         <span class="muted">{rig.band ?? "out of band"}</span>
+        {#if rig.if_hz != null}
+          <span class="muted mono" title="The radio's frequency, through the {rig.transverter} transverter">
+            IF {formatFreq(rig.if_hz)}
+          </span>
+        {/if}
+        {#if rig.switch_error}
+          <span class="bad" title={rig.switch_error}>band switch</span>
+        {/if}
       {:else}
         <span class="muted" title={rig.error ?? ""}>{rig.error ? "Radio not responding" : "No radio"}</span>
+        {#if rig.switch_code != null}
+          <span class="muted" title="Band switch code {rig.switch_code}">switch: {rig.switch_band ?? "no transverter"}</span>
+        {/if}
+        {#if rig.switch_error}
+          <span class="bad" title={rig.switch_error}>band switch</span>
+        {/if}
       {/if}
     </div>
     <Clock />
@@ -1114,5 +1140,8 @@
   }
   .muted {
     color: var(--muted);
+  }
+  .rig .bad {
+    color: var(--bad);
   }
 </style>

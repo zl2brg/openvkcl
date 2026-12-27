@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager, State};
 
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "_transverter");
 
 type CmdResult<T> = Result<T, String>;
 
@@ -724,7 +724,7 @@ fn spot_worked(state: &AppState, q: &Qso) {
     if rig.spots
         && let Some(khz) = q.freq_khz
     {
-        let hz = (khz * 1000.0).round() as u64;
+        let hz = rig.radio_hz(&q.band, (khz * 1000.0).round() as u64);
         let text = format!("worked {} {}", q.band, q.time.format("%H%MZ"));
         let mode = tci::spot_mode(modes::contest(&q.mode), hz);
         match rig.kind {
@@ -1018,6 +1018,11 @@ pub fn rig_disconnect(app: AppHandle, state: State<AppState>) {
 #[tauri::command]
 pub fn rig_status(state: State<AppState>) -> RigStatus {
     state.rig.status()
+}
+
+#[tauri::command]
+pub fn rig_select_transverter(state: State<AppState>, band: Option<String>) {
+    state.rig.select(band);
 }
 
 fn station_locator(state: &AppState) -> String {
